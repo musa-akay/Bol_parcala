@@ -1,0 +1,68 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/GameManager.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/systems/SplitSystem.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/systems/MergeSystem.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/input/MobileInput.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/visual/Background.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/visual/LiquidRenderer.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/visual/EffectsManager.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/audio/SfxPlayer.gd" id="8"]
+[ext_resource type="Script" path="res://scripts/ui/UIManager.gd" id="9"]
+[ext_resource type="Shader" path="res://shaders/liquid.gdshader" id="10"]
+[ext_resource type="Script" path="res://scripts/obstacles/ObstacleSpawner.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/core/ScoreManager.gd" id="12"]
+
+[sub_resource type="ShaderMaterial" id="liquid_material"]
+shader = ExtResource("10")
+
+[node name="Main" type="Node"]
+
+[node name="Background" type="Node2D" parent="."]
+script = ExtResource("5")
+
+[node name="Obstacles" type="Node2D" parent="."]
+script = ExtResource("11")
+
+[node name="Drops" type="Node2D" parent="."]
+
+[node name="LiquidRenderer" type="Node2D" parent="."]
+material = SubResource("liquid_material")
+script = ExtResource("6")
+
+[node name="Effects" type="Node2D" parent="."]
+script = ExtResource("7")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="UIManager" type="Control" parent="UI"]
+script = ExtResource("9")
+
+[node name="SplitSystem" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="MergeSystem" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="MobileInput" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Sfx" type="Node" parent="."]
+script = ExtResource("8")
+
+[node name="ScoreManager" type="Node" parent="."]
+script = ExtResource("12")
+
+[node name="GameManager" type="Node" parent="." node_paths=PackedStringArray("drops_root", "split_system", "merge_system", "input", "background", "liquid", "effects", "sfx", "ui", "spawner", "score")]
+script = ExtResource("1")
+drops_root = NodePath("../Drops")
+split_system = NodePath("../SplitSystem")
+merge_system = NodePath("../MergeSystem")
+input = NodePath("../MobileInput")
+background = NodePath("../Background")
+liquid = NodePath("../LiquidRenderer")
+effects = NodePath("../Effects")
+sfx = NodePath("../Sfx")
+ui = NodePath("../UI/UIManager")
+spawner = NodePath("../Obstacles")
+score = NodePath("../ScoreManager")

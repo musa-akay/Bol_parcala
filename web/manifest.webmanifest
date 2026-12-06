@@ -1,0 +1,17 @@
+{
+  "name": "BÖL parçala",
+  "short_name": "BÖL parçala",
+  "description": "Virüsleri parçala, vücudu kurtar!",
+  "lang": "tr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#dff1e8",
+  "theme_color": "#dff1e8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,0 +1,3131 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#dff1e8">
+<meta name="description" content="Virüsleri parçala, vücudu kurtar! Telefonda oynanan bir hücre oyunu.">
+<link rel="manifest" href="web/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="web/icon-192.png">
+<link rel="apple-touch-icon" href="web/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="BÖL parçala">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<title>BÖL parçala</title>
+<style>
+  :root { --ink: #3a2150; --coral: #ff6f61; --amber: #ffb938;
+          --font: "Fredoka", "Arial Rounded MT Bold", ui-rounded, "Segoe UI", sans-serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #23182f;
+               overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  /* Çift dokunuşta yakınlaştırma ve uzun basışta menü çıkmasın. */
+  button { touch-action: manipulation; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .scroll { overscroll-behavior: contain; }
+  /* Çentik ve alt çubuk: değerler resize() içinde ölçülür. */
+  #safeProbe { position: fixed; visibility: hidden; pointer-events: none;
+               padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  #turn { position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column; gap: 16px;
+          align-items: center; justify-content: center; background: #dff1e8; color: #3a2150;
+          font: 700 22px var(--font); text-align: center; }
+  #turn.show { display: flex; }
+  #turn i { width: 54px; height: 90px; border: 6px solid #3a2150; border-radius: 12px;
+            animation: tilt 1.6s ease-in-out infinite; }
+  @keyframes tilt { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0deg); } }
+  body { display: flex; align-items: center; justify-content: center; font-family: var(--font); }
+  #stage { position: relative; touch-action: none; user-select: none; overflow: hidden; background: #dff1e8;
+           -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #error { position: absolute; inset: 0; display: none; align-items: center;
+           justify-content: center; padding: 24px; text-align: center; color: var(--ink); }
+
+  /* Menü ekranları. --u: 1 oyun birimi (sahne genişliği / 720). */
+  .screen { position: absolute; inset: 0; color: var(--ink); text-align: center; }
+  .screen[hidden] { display: none; }
+  .dim { background: rgba(35,24,47,0.55); }
+  .column { position: absolute; left: 0; right: 0; display: flex; flex-direction: column;
+            align-items: center; gap: calc(var(--u) * 26); }
+  .screen p, .screen h1, .screen h2 { margin: 0; font-weight: 500; }
+  .card { margin: 0 calc(var(--u) * 70); padding: calc(var(--u) * 48) 0; background: #fff8ec;
+          border: calc(var(--u) * 8) solid var(--ink); border-radius: calc(var(--u) * 56);
+          box-shadow: 0 calc(var(--u) * 14) 0 rgba(58,33,80,0.45);
+          display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 24); }
+
+  .logo { line-height: 0.95; }
+  .logo .big, .logo .small { display: block; font-weight: 700; paint-order: stroke fill;
+    -webkit-text-stroke: calc(var(--u) * 18) var(--ink); text-shadow: 0 calc(var(--u) * 14) 0 var(--ink); }
+  .logo .big { font-size: calc(var(--u) * 210); color: var(--coral); }
+  .logo .small { font-size: calc(var(--u) * 106); color: var(--amber); transform: rotate(-4deg); }
+
+  .screen button, #pauseButton { border: calc(var(--u) * 6) solid var(--ink); color: var(--ink);
+    background: #fff8ec; cursor: pointer; font-family: var(--font); font-weight: 700;
+    box-shadow: 0 calc(var(--u) * 10) 0 var(--ink); }
+  .screen button { width: calc(var(--u) * 430); height: calc(var(--u) * 90);
+    border-radius: calc(var(--u) * 34); font-size: calc(var(--u) * 34); }
+  .screen button.primary { height: calc(var(--u) * 116); font-size: calc(var(--u) * 54);
+    background: var(--coral); color: #fff; }
+  .screen button:active, #pauseButton:active { transform: translateY(calc(var(--u) * 8));
+    box-shadow: 0 calc(var(--u) * 2) 0 var(--ink); }
+  #pauseButton { position: absolute; top: calc(var(--u) * 34 + var(--safe-top, 0px)); right: calc(var(--u) * 28);
+    width: calc(var(--u) * 78); height: calc(var(--u) * 78); border-radius: 50%;
+    font-size: calc(var(--u) * 30); }
+  #pauseButton[hidden] { display: none; }
+  #skipButton { position: absolute; top: calc(var(--u) * 36 + var(--safe-top, 0px)); left: calc(var(--u) * 28); height: calc(var(--u) * 70);
+    padding: 0 calc(var(--u) * 26); border: calc(var(--u) * 5) solid var(--ink); border-radius: calc(var(--u) * 35);
+    background: #fff8ec; color: var(--ink); font: 700 calc(var(--u) * 28) var(--font); cursor: pointer;
+    box-shadow: 0 calc(var(--u) * 8) 0 var(--ink); }
+  #skipButton[hidden] { display: none; }
+
+  /* Menü düzeni, harita ve hücre koleksiyonu */
+  .row { display: flex; gap: calc(var(--u) * 22); }
+  .screen button.half { width: calc(var(--u) * 204); font-size: calc(var(--u) * 30); }
+  .screen button { position: relative; }
+  .screen button.new::after { content: ''; position: absolute; top: calc(var(--u) * -12); right: calc(var(--u) * -12);
+    width: calc(var(--u) * 34); height: calc(var(--u) * 34); border-radius: 50%; background: var(--coral);
+    border: calc(var(--u) * 5) solid var(--ink); animation: ping 1.2s ease-in-out infinite; }
+  @keyframes ping { 50% { transform: scale(1.25); } }
+  .status { font-size: calc(var(--u) * 34); font-weight: 700; }
+  .full { background: #dff1e8; }
+  .head { position: absolute; top: var(--safe-top, 0px); left: 0; right: 0; height: calc(var(--u) * 150);
+    display: flex; align-items: center; justify-content: center; }
+  .head h1 { font-size: calc(var(--u) * 58); font-weight: 700; }
+  .head p { position: absolute; right: calc(var(--u) * 34); font-size: calc(var(--u) * 32); font-weight: 700; }
+  .screen button.round { position: absolute; left: calc(var(--u) * 28); top: calc(var(--u) * 36);
+    width: calc(var(--u) * 78); height: calc(var(--u) * 78); border-radius: 50%; font-size: calc(var(--u) * 44);
+    line-height: 1; padding: 0; }
+  .scroll { position: absolute; top: calc(var(--u) * 150 + var(--safe-top, 0px)); bottom: 0; left: 0; right: 0;
+    overflow-y: auto; touch-action: pan-y; padding-bottom: calc(var(--u) * 60); }
+  .world { margin: calc(var(--u) * 10) calc(var(--u) * 40) calc(var(--u) * 44); padding: calc(var(--u) * 28);
+    border: calc(var(--u) * 6) solid var(--ink); border-radius: calc(var(--u) * 40);
+    box-shadow: 0 calc(var(--u) * 10) 0 var(--ink); }
+  .world h2 { display: flex; justify-content: space-between; font-size: calc(var(--u) * 36);
+    font-weight: 700; margin: 0 0 calc(var(--u) * 22); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 22); }
+  .grid.two { grid-template-columns: repeat(2, 1fr); margin: 0 calc(var(--u) * 40); }
+  .screen button.lvl, .screen button.skin { width: auto; height: calc(var(--u) * 150); font-size: calc(var(--u) * 56);
+    border-radius: calc(var(--u) * 30); display: flex; flex-direction: column; align-items: center;
+    justify-content: center; line-height: 1.05; padding: 0; }
+  .screen button.lvl.current { background: var(--coral); color: #fff; }
+  .screen button:disabled { opacity: 0.38; box-shadow: none; cursor: default; }
+  .screen button.skin { height: calc(var(--u) * 250); font-size: calc(var(--u) * 34); gap: calc(var(--u) * 10); }
+  .screen button.skin.chosen { background: #ffe9a8; }
+  .blob { width: calc(var(--u) * 104); height: calc(var(--u) * 96); border-radius: 50% 50% 46% 54%;
+    border: calc(var(--u) * 6) solid var(--ink); position: relative; }
+  .blob i { position: absolute; right: calc(var(--u) * -18); bottom: calc(var(--u) * -8); width: calc(var(--u) * 44);
+    height: calc(var(--u) * 42); border-radius: 50%; border: calc(var(--u) * 5) solid var(--ink); }
+  .stars { font-size: calc(var(--u) * 30); letter-spacing: calc(var(--u) * 2); }
+  .stars.big { font-size: calc(var(--u) * 96); line-height: 1; }
+  .stars .on { color: #ffb938; -webkit-text-stroke: calc(var(--u) * 2) var(--ink); }
+  .stars .off { color: rgba(58,33,80,0.18); }
+  .note { font-size: calc(var(--u) * 30); line-height: 1.35; opacity: 0.85; }
+</style>
+</head>
+<body>
+<!--
+  BÖL parçala: tarayıcı kopyası (tek dosya, bağımlılık yok).
+  Bu dosya Godot projesinden AYRIDIR. Ayar değerleri scripts/ altındaki GDScript
+  dosyalarından alındı; orada bir değer değişirse burada da değiştirilmelidir.
+-->
+<div id="safeProbe"></div>
+<div id="turn"><i></i>Telefonu dik tut</div>
+<div id="stage">
+  <canvas id="back"></canvas>
+  <canvas id="liquid"></canvas>
+  <canvas id="front"></canvas>
+
+  <div id="menu" class="screen" hidden>
+    <div class="column" style="top:4%; gap:0">
+      <h1 class="logo" aria-label="BÖL parçala"><span class="big">BÖL</span><span class="small">parçala</span></h1>
+    </div>
+    <div class="column" style="top:54%; gap:calc(var(--u)*20)">
+      <p id="menuStatus" class="status"></p>
+      <button class="primary" data-action="map">OYNA</button>
+      <button id="dailyButton" data-action="daily">GÜNLÜK GÖREV</button>
+      <div class="row">
+        <button class="half" data-action="endless">SONSUZ</button>
+        <button class="half" data-action="skins">HÜCRELER</button>
+      </div>
+      <button data-action="settings">AYARLAR</button>
+    </div>
+  </div>
+
+  <div id="map" class="screen full" hidden>
+    <div class="head"><button class="round" data-action="back" aria-label="Geri">‹</button>
+      <h1>HARİTA</h1><p id="mapStars"></p></div>
+    <div id="mapList" class="scroll"></div>
+  </div>
+
+  <div id="skins" class="screen full" hidden>
+    <div class="head"><button class="round" data-action="back" aria-label="Geri">‹</button><h1>HÜCRELER</h1></div>
+    <div class="scroll"><div id="skinList" class="grid two"></div></div>
+  </div>
+
+  <div id="settings" class="screen dim" hidden>
+    <div class="column" style="top:22%"><div class="card" style="align-self:stretch">
+      <h1 style="font-size:calc(var(--u)*60); font-weight:700">AYARLAR</h1>
+      <button id="musicButton" data-action="music"></button>
+      <button id="soundButton" data-action="sound"></button>
+      <button id="vibrationButton" data-action="vibration"></button>
+      <button data-action="tutorial">EĞİTİM</button>
+      <button class="primary" data-action="back">GERİ</button>
+    </div></div>
+  </div>
+
+  <div id="result" class="screen dim" hidden>
+    <div class="column" style="top:11%"><div class="card" style="align-self:stretch">
+      <h1 id="resultTitle" style="font-size:calc(var(--u)*62); font-weight:700; color:var(--coral)"></h1>
+      <p id="resultStars" class="stars big"></p>
+      <p id="resultScore" style="font-size:calc(var(--u)*130); line-height:1; font-weight:700"></p>
+      <p id="resultNote" class="note"></p>
+      <button class="primary" data-action="result0"></button>
+      <button data-action="result1"></button>
+      <button data-action="result2"></button>
+    </div></div>
+  </div>
+
+  <button id="pauseButton" data-action="pause" aria-label="Duraklat" hidden>II</button>
+  <button id="skipButton" data-action="skipTutorial" hidden>ATLA ›</button>
+
+  <div id="pause" class="screen dim" hidden>
+    <div class="column" style="top:28%"><div class="card" style="align-self:stretch">
+      <h1 style="font-size:calc(var(--u)*60); font-weight:700">MOLA</h1>
+      <button class="primary" data-action="resume">DEVAM</button>
+      <button data-action="menu">ANA MENÜ</button>
+    </div></div>
+  </div>
+
+  <div id="error">Bu tarayıcıda WebGL açılamadı.</div>
+</div>
+
+<script id="frag" type="x-shader/x-fragment">
+precision highp float;
+
+uniform vec2 resolution;   // canvas pikseli
+uniform float scale;       // canvas pikseli / oyun birimi
+uniform int blob_count;
+uniform vec2 center_a, center_b, axis_a, axis_b;
+uniform float radius_a, radius_b, stretch_a, stretch_b, wobble_a, wobble_b, phase_a, phase_b;
+uniform vec3 color_a, color_b;
+uniform float blend_k, clock;
+
+float blob_sdf(vec2 p, vec2 c, float r, vec2 axis, float st, float wob, float ph) {
+  vec2 d = p - c;
+  vec2 side = vec2(-axis.y, axis.x);
+  vec2 q = vec2(dot(d, axis) / st, dot(d, side) * st);
+  float ang = atan(q.y, q.x + 0.00001);
+  float edge = r * (1.0
+    + wob * 0.65 * sin(ang * 3.0 + ph)
+    + wob * 0.35 * sin(ang * 5.0 - ph * 1.4)
+    + 0.012 * sin(ang * 4.0 + clock * 3.1 + ph * 0.1));
+  return (length(q) - edge) / st;
+}
+
+float smooth_union(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float field(vec2 p) {
+  float da = blob_sdf(p, center_a, radius_a, axis_a, stretch_a, wobble_a, phase_a);
+  if (blob_count < 2) return da;
+  float db = blob_sdf(p, center_b, radius_b, axis_b, stretch_b, wobble_b, phase_b);
+  return smooth_union(da, db, blend_k);
+}
+
+void main() {
+  vec2 world = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) / scale;
+  float d = field(world);
+
+  vec3 tint = color_a;
+  vec2 near_c = center_a;
+  float near_r = radius_a;
+  if (blob_count > 1) {
+    float da = blob_sdf(world, center_a, radius_a, axis_a, stretch_a, wobble_a, phase_a);
+    float db = blob_sdf(world, center_b, radius_b, axis_b, stretch_b, wobble_b, phase_b);
+    float t = clamp(0.5 + (da - db) / max(blend_k, 1.0), 0.0, 1.0);
+    tint = mix(color_a, color_b, t);
+    near_c = mix(center_a, center_b, t);
+    near_r = mix(radius_a, radius_b, t);
+  }
+
+  float aa = max(1.0 / scale, 0.8);
+  float inside = 1.0 - smoothstep(-aa, aa, d);
+  float depth = clamp(-d / (near_r * 0.8), 0.0, 1.0);
+
+  // Jöle gövde: kenarda koyu zar, içeride açılan renk, altta hafif gölge.
+  vec3 body = mix(tint * 0.93, mix(tint, vec3(1.0), 0.28), smoothstep(0.1, 1.0, depth));
+  vec2 rel = (world - near_c) / near_r;
+  body *= 1.0 - 0.14 * smoothstep(0.1, 0.95, rel.y);
+  float shine = 1.0 - smoothstep(0.85, 1.0, length((rel - vec2(-0.40, -0.52)) * vec2(3.6, 6.0)));
+  float dotShine = 1.0 - smoothstep(0.8, 1.0, length((rel - vec2(-0.64, -0.24)) * 12.0));
+  body = mix(body, vec3(1.0), max(shine, dotShine) * 0.9);
+  // Organeller: hücre olduğu anlaşılsın.
+  float organ = 1.0 - smoothstep(0.85, 1.0, length((rel - vec2(0.46, 0.42)) * vec2(6.5, 8.0)));
+  organ = max(organ, 1.0 - smoothstep(0.8, 1.0, length((rel - vec2(-0.50, 0.46)) * 11.0)));
+  body = mix(body, tint * 0.78, organ * 0.55);
+
+  vec3 ink = vec3(0.227, 0.129, 0.314);
+  float membrane = smoothstep(-6.0 - aa, -6.0 + aa, d);
+  body = mix(body, ink, membrane);
+
+  float shadowD = field(world - vec2(6.0, 14.0));
+  float shadow = (1.0 - smoothstep(-6.0, 14.0, shadowD)) * 0.20 * (1.0 - inside);
+
+  // Önceden çarpılmış alfa
+  gl_FragColor = vec4(clamp(body, 0.0, 1.0) * inside + ink * shadow, inside + shadow);
+}
+</script>
+
+<script>
+'use strict';
+
+// ---------------------------------------------------------------- Ayarlar
+const BASE_MASS = 100, BASE_RADIUS = 70;
+const STIFFNESS = 220, DAMPING = 24, MAX_SPEED = 1800, MIN_AGILITY = 0.75, MAX_AGILITY = 1.8;
+const CHAIN_WINDOW = 1.8;   // iki parçalama arası zinciri koruyan süre (sn)
+const BREAK_MASS = 70, BREAK_POINTS = 20, COLOR_PANEL = [0.80, 0.52, 0.16];
+const DRAG_SENSITIVITY = 1.35, MENU_SPEED = 150;
+const HIT_FACTOR = 0.85, PASS_POINTS = 10, PICKUP_POINTS = 5;
+const PIXELS_PER_POINT = 120, MILESTONE = 100, HINT_ROWS = 4, RESULT_DELAY = 0.8;
+const SPIKE = 13, WALL = 56, GAP = 112, GAP_AT = 0.27, SIDE_COVER = 0.55, CENTER_COVER = 0.30;
+const PICKUP_RADIUS = 20, PICKUP_VALUE = 25;
+// Parçalama: kütle hem güç hem can. Yumuşak virüsler parçalanır, sert tehlikeler yaralar.
+const MIN_MASS = 30, SMASH_COST = 5, HIT_COST = 35, SMASH_POINTS = 3, HURT_SAFE = 1.2, CHUNK = 52;
+const SOFT_KINDS = ['SIDE', 'CENTER', 'TWIN', 'CRACKED', 'BOSS', 'WALL'];
+// Temizlik hedefi: seviyedeki virüslerin oranı. İlki geçme sınırı; her eşik bir yıldız.
+const CLEAN_STARS = [0.30, 0.50, 0.65];
+// Öfke modu: bu kadar virüs parçalayınca hücre devleşir.
+const RAGE_NEED = 18, RAGE_TIME = 5, RAGE_SCALE = 1.35;
+// Boss: iki dar kapılı, ortası kırılabilir dev virüs; sağa sola kayar, üç kez geçilince yenilir.
+const BOSS_HITS = 3, BOSS_THICK = 110, BOSS_SWAY = 45, BOSS_RATE = 1.2, BOSS_POINTS = 50;
+// Güçlendirmeler: süre (sn), etkiler.
+const POWER_EVERY = 7, POWERS = ['SHIELD', 'SHRINK', 'SLOW'], SHRINK_SCALE = 0.65, SLOWMO = 0.55;
+const POWER_INFO = {
+  SHIELD: { name: 'KALKAN', time: 10, color: '#3f9bf0' },
+  SHRINK: { name: 'KÜÇÜLME', time: 7, color: '#f25fb0' },
+  SLOW:   { name: 'YAVAŞ ÇEKİM', time: 6, color: '#8a63f0' },
+};
+const TUTORIAL_SPEED = 240;
+const NEAR_POINTS = 15, NEAR_MARGIN = 14, SLOW_TIME = 0.35, SLOW_SCALE = 0.45;
+const COMBO_MAX = 5, COMBO_ROWS = 3, LOSE_FREEZE = 0.12, BREAK_FREEZE = 0.05;
+const TRAIL_SPEED = 450, SHAKE_DECAY = 70, DOT_SCROLL = 260, COLOR_NEAR = [0.87, 0.33, 0.05];
+const LASER_GAP = 250, LASER_SWING = 0.25, LASER_RATE = 1.5, LASER_BEAM = 18;
+const TUNNEL_LENGTH = 420, TUNNEL_WIDTH = 200, TUNNEL_CENTERS = [0.30, 0.50, 0.70];
+const MAGNET_COVER = 0.40, MAGNET_REACH = 330, MAGNET_PULL = 120;
+const VORTEX_CORE = 44, VORTEX_REACH = 270, VORTEX_PULL = 100, VORTEX_SWIRL = 60, VORTEX_AT = 0.30;
+const SPAWN_Y = -90, START_SPEED = 340, MAX_ROW_SPEED = 560, TWIN_EXTRA = 1.3;
+const COLOR_SMASH = [0.45, 0.17, 0.62];
+const COLOR_LOSE = [0.93, 0.27, 0.36], COLOR_PICKUP = [0.10, 0.62, 0.34], COLOR_WHITE = [0.23, 0.13, 0.31];
+const KEY_SPEED = 620;
+const BLEND_K = 42, STEP = 1 / 60;
+let COLOR_SINGLE = [1.00, 0.47, 0.40];
+
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const lerp = (a, b, t) => a + (b - a) * t;
+const rgba = (c, a) => `rgba(${c.map(v => Math.round(v * 255)).join(',')},${a})`;
+const sizeScale = () => (game.powers.SHRINK > 0 ? SHRINK_SCALE : 1) * (game.rageTime > 0 ? RAGE_SCALE : 1);
+const radiusFor = mass => BASE_RADIUS * Math.sqrt(Math.max(mass, 0) / BASE_MASS);
+
+// ---------------------------------------------------------------- Ekran
+// Genişlik 720 birim; uzun telefonlarda yükseklik artar, geniş ekranda 9:16 sütun.
+const view = { w: 720, h: 1280, scale: 1, safeTop: 0, safeBottom: 0 };
+const stage = document.getElementById('stage');
+const backCanvas = document.getElementById('back');
+const glCanvas = document.getElementById('liquid');
+const frontCanvas = document.getElementById('front');
+const back = backCanvas.getContext('2d');
+const front = frontCanvas.getContext('2d');
+
+function playBounds() {
+  return { x: 12, y: view.h * 0.42, w: view.w - 24, h: view.h * 0.46 };
+}
+
+function resize() {
+  const cssW = Math.max(1, Math.min(window.innerWidth, window.innerHeight * 9 / 16));
+  const cssH = Math.max(1, window.innerHeight);
+  stage.style.width = cssW + 'px';
+  stage.style.height = cssH + 'px';
+  view.h = Math.max(1280, 720 * cssH / cssW);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);   // zayıf cihazlar için sınır
+  view.scale = cssW * dpr / view.w;
+  stage.style.setProperty('--u', cssW / view.w + 'px');
+  // Çentik/alt çubuk payı (yalnızca ana ekrandan tam ekran açılınca dolu olur).
+  const probe = getComputedStyle(element('safeProbe'));
+  const safeTop = parseFloat(probe.paddingTop) || 0, safeBottom = parseFloat(probe.paddingBottom) || 0;
+  stage.style.setProperty('--safe-top', safeTop + 'px');
+  view.safeTop = safeTop * view.w / cssW;
+  view.safeBottom = safeBottom * view.w / cssW;
+  // Dokunmatik telefon yatay tutulursa oyun minicik kalır: uyar ve duraklat.
+  const sideways = matchMedia('(pointer: coarse)').matches && window.innerWidth > window.innerHeight * 1.1;
+  element('turn').classList.toggle('show', sideways);
+  if (sideways) setPaused(true);
+  backdrop = null;   // arka plan yeni boyutla yeniden çizilsin
+  for (const canvas of [backCanvas, glCanvas, frontCanvas]) {
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+  }
+  for (const drop of game.drops) drop.bounds = playBounds();
+}
+
+// ---------------------------------------------------------------- Damla
+class Drop {
+  constructor(mass, x, y, color) {
+    this.bounds = playBounds();
+    this.mass = mass;
+    this.x = this.px = this.tx = x;
+    this.y = this.py = this.ty = y;
+    this.vx = 0; this.vy = 0;
+    this.pullX = 0; this.pullY = 0;   // mıknatıs/girdap
+    this.controllable = true;
+    this.color = color.slice();
+    this.targetColor = color;
+    this.visualRadius = radiusFor(mass);
+    this.radiusVelocity = 0;
+    this.stretch = 1; this.ax = 0; this.ay = -1;
+    this.wobble = 0; this.phase = 0;
+    this.mood = ''; this.moodTime = 0;
+    this.blink = 1 + Math.random() * 3;
+  }
+  feel(mood, seconds) { this.mood = mood; this.moodTime = seconds; }
+  radius() { return radiusFor(this.mass) * sizeScale(); }
+  hold() { this.px = this.x; this.py = this.y; }   // donarken titremesin
+  // 50 kütle = 1.0; ağır damla yavaş, hafif damla çevik.
+  agility() { return clamp(Math.sqrt(BASE_MASS * 0.5 / Math.max(this.mass, 0.001)), MIN_AGILITY, MAX_AGILITY); }
+  clampPoint(x, y) {
+    const r = this.radius(), b = this.bounds;
+    return [clamp(x, b.x + r, b.x + b.w - r), clamp(y, b.y + r, b.y + b.h - r)];
+  }
+  setTarget(x, y) { [this.tx, this.ty] = this.clampPoint(x, y); }
+  addDrag(dx, dy) { if (this.controllable) this.setTarget(this.tx + dx, this.ty + dy); }
+  addWobble(amount) { this.wobble = Math.min(this.wobble + amount, 0.22); }
+
+  step(dt) {
+    this.px = this.x; this.py = this.y;
+    const oldVx = this.vx, oldVy = this.vy;
+    if (this.controllable) {
+      this.setTarget(this.tx, this.ty);
+      const quick = this.agility(), limit = MAX_SPEED * quick;
+      this.vx += ((this.tx + this.pullX - this.x) * STIFFNESS * quick * quick - this.vx * DAMPING * quick) * dt;
+      this.vy += ((this.ty + this.pullY - this.y) * STIFFNESS * quick * quick - this.vy * DAMPING * quick) * dt;
+      const speed = Math.hypot(this.vx, this.vy);
+      if (speed > limit) { this.vx *= limit / speed; this.vy *= limit / speed; }
+      const nx = this.x + this.vx * dt, ny = this.y + this.vy * dt;
+      const [cx, cy] = this.clampPoint(nx, ny);
+      if (Math.abs(cx - nx) > 0.001) this.vx = 0;
+      if (Math.abs(cy - ny) > 0.001) this.vy = 0;
+      this.x = cx; this.y = cy;
+    }
+    this.updateShape(dt, oldVx, oldVy);
+  }
+
+  updateShape(dt, oldVx, oldVy) {
+    const speed = Math.hypot(this.vx, this.vy);
+    const wanted = 1.05 + Math.min(speed / 2400, 0.38);
+    let wx = 0, wy = -1;
+    if (speed > 60) {
+      wx = this.vx / speed; wy = this.vy / speed;
+      if (wx * this.ax + wy * this.ay < 0) { wx = -wx; wy = -wy; }
+    }
+    const blend = 1 - Math.exp(-14 * dt);
+    this.stretch = lerp(this.stretch, wanted, blend);
+    const ax = lerp(this.ax, wx, blend), ay = lerp(this.ay, wy, blend);
+    const length = Math.hypot(ax, ay);
+    if (length > 0.01) { this.ax = ax / length; this.ay = ay / length; }
+    const jolt = Math.hypot(this.vx - oldVx, this.vy - oldVy);
+    if (jolt > 90) this.addWobble(jolt * 0.00006);
+    this.wobble *= Math.exp(-3.2 * dt);
+    this.phase += dt * 17;
+    this.radiusVelocity += ((this.radius() - this.visualRadius) * 320 - this.radiusVelocity * 17) * dt;
+    this.visualRadius += this.radiusVelocity * dt;
+    if ((this.moodTime -= dt) <= 0) this.mood = '';
+    if ((this.blink -= dt) < -0.13) this.blink = 1.5 + Math.random() * 3.5;
+    const tone = 1 - Math.exp(-8 * dt);
+    this.color = this.color.map((v, i) => lerp(v, this.targetColor[i], tone));
+  }
+}
+
+// ---------------------------------------------------------------- Oyun durumu
+const game = {
+  phase: 'MENU',        // MENU | PLAYING | GAME_OVER
+  state: 'SINGLE',      // damla durumu: SINGLE | SPLIT | MERGING
+  drops: [],            // SPLIT iken [sol, sağ]
+  distance: 0,
+  rows: 0,
+  paused: false,
+  combo: 1, comboRows: 0,   // puan çarpanı ve bitmesine kalan sıra
+  chain: 0, chainTime: 0, flash: 0,   // art arda parçalama sayısı, kalan süre, öfke parlaması
+  freeze: 0, slow: 0, shake: 0,
+  resultWait: -1,
+  mode: 'ENDLESS',      // ENDLESS | LEVEL | DAILY
+  level: null,          // seviye ayarı (sonsuzda null)
+  levelIndex: -1,
+  lost: 0,              // bu oyunda kaybedilen parça
+  won: false,
+  seen: new Set(),      // bu oyunda görülen engel türleri
+  banners: [],          // sırayla gösterilen duyurular
+  palette: null,
+  result: null,         // oyun sonu ekranının içeriği
+  bossHits: 0,
+  cleaned: 0, cleanTotal: 0,    // temizlenen / seviyedeki toplam virüs (dev virüs hariç)
+  rage: 0, rageTime: 0,         // öfke göstergesi (0-1) ve kalan süre
+  powers: { SHIELD: 0, SHRINK: 0, SLOW: 0 },   // kalan süre (sn)
+  invuln: 0,            // kalkan patladıktan sonraki dokunulmazlık
+  tut: null,            // eğitim durumu
+};
+
+const totalMass = () => game.drops.reduce((sum, d) => sum + d.mass, 0);
+
+// ---------------------------------------------------------------- Skor ve kayıt
+const SAVE_KEY = 'bolparcala';
+const score = { value: 0, best: 0, bestAtStart: 0, distanceLeft: 0, music: true, sound: true, vibration: true };
+
+// Seviye yıldızları, günlük seri ve seçili hücre.
+const profile = { tutorialDone: false, stars: [], skin: 0, daily: { last: '', streak: 0, bestStreak: 0, day: '', best: 0 } };
+
+function loadData() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
+    score.best = Number(data.best) || 0;
+    score.sound = data.sound !== false;
+    score.music = data.music !== false;
+    score.vibration = data.vibration !== false;
+    if (Array.isArray(data.stars)) profile.stars = data.stars.map(n => clamp(Number(n) || 0, 0, 3));
+    profile.skin = Number(data.skin) || 0;
+    Object.assign(profile.daily, data.daily || {});
+    profile.tutorialDone = data.tutorialDone === true || profile.stars.some(n => n > 0);
+  } catch (_) { /* depolama kapalıysa oyun kayıtsız çalışır */ }
+  applySkin();
+}
+
+function saveData() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(
+      { best: score.best, music: score.music, sound: score.sound, vibration: score.vibration,
+        stars: profile.stars, skin: profile.skin, daily: profile.daily,
+        tutorialDone: profile.tutorialDone }));
+  } catch (_) { /* depolama kapalı */ }
+}
+
+function finishScore() {
+  score.best = Math.max(score.best, score.value);
+  saveData();
+}
+
+const isNewRecord = () => score.value > score.bestAtStart && score.bestAtStart > 0;
+
+function currentGoal() {
+  if (score.bestAtStart > 0 && score.value <= score.bestAtStart)
+    return { text: 'HEDEF: REKOR ' + score.bestAtStart, progress: score.value / score.bestAtStart };
+  const next = (Math.floor(score.value / MILESTONE) + 1) * MILESTONE;
+  return { text: (isNewRecord() ? 'YENİ REKOR!  •  ' : '') + 'HEDEF: ' + next,
+           progress: (score.value % MILESTONE) / MILESTONE };
+}
+
+function vibrate(ms) {
+  if (score.vibration && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive)
+    navigator.vibrate(ms);
+}
+
+// ---------------------------------------------------------------- Seviyeler
+// 5 dünya x 9 seviye. Her dünya yeni engeller tanıtır; seviyeler sabit tohumla üretilir
+// (her denemede aynı sıralar gelir).
+const ALL_KINDS = ['SIDE', 'CENTER', 'TWIN', 'CRACKED', 'ARMOR', 'LASER', 'TUNNEL', 'MAGNET', 'VORTEX'];
+const WORLDS = [
+  { name: 'KAN DAMARI', palette: ['#fff6f3', '#fbdcd4', '#eba99f'] },
+  { name: 'MİDE',       palette: ['#fcfbe8', '#eef0c4', '#cdd68f'] },
+  { name: 'AKCİĞER',    palette: ['#f3f9ff', '#d8e9fa', '#a8c8e8'] },
+  { name: 'BAĞIRSAK',   palette: ['#faf3ff', '#e9dbf8', '#c6abe4'] },
+  { name: 'BEYİN',      palette: ['#fff5fa', '#f7dbe9', '#dca6c3'] },
+];
+const LEVELS_PER_WORLD = 9;
+// Hangi seviyede hangi engel ilk kez gelir (0'dan sayılır).
+const INTRO = { 0: 'SIDE', 1: 'CENTER', 3: 'TWIN', 5: 'ARMOR', 9: 'CRACKED', 12: 'MAGNET', 18: 'LASER', 21: 'TUNNEL', 27: 'VORTEX' };
+const KIND_INFO = {
+  SIDE: ['Virüs duvarı', 'Çarpıp parçala ya da boşluktan geç'],
+  CENTER: ['Orta koloni', 'Parçala ya da yanından dolaş'],
+  TWIN: ['Virüs barikatı', 'İçinden yararak geç'],
+  CRACKED: ['Kabuk', '70+ kütle bedavaya kırar'],
+  ARMOR: ['Zırhlı virüs', 'PARÇALANMAZ: kaç!'],
+  MAGNET: ['Mıknatıs', 'Ters yöne çek'],       LASER: ['UV ışını', 'Açıklığı takip et'],
+  TUNNEL: ['Tünel', 'Ortada kal'],             VORTEX: ['Girdap', 'Ağızdan uzak dur'],
+  BOSS: ['DEV VİRÜS!', 'Üç kez içine dalıp parçala'],
+};
+const DEFAULT_PALETTE = ['#f4fbf2', '#d5efe4', '#a4d3ca'];
+
+const LEVELS = Array.from({ length: WORLDS.length * LEVELS_PER_WORLD }, (_, i) => {
+  const rows = 10 + Math.round(i * 0.8);
+  return {
+    kinds: Object.keys(INTRO).filter(at => at <= i).map(at => INTRO[at]),
+    intro: INTRO[i] || null, rows, seed: (i + 1) * 7919, boss: (i + 1) % LEVELS_PER_WORLD === 0,
+    speed: 300 + i * 5, interval: lerp(2.4, 1.55, i / 44),
+    palette: WORLDS[Math.floor(i / LEVELS_PER_WORLD)].palette,
+  };
+});
+
+// Tohumlu rastgele sayı (mulberry32): aynı tohum, aynı sıralar.
+function seeded(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const percent = ratio => '%' + Math.floor(ratio * 100 + 1e-6);
+const cleanRatio = () => game.cleanTotal ? game.cleaned / game.cleanTotal : 0;
+const starsFor = ratio => CLEAN_STARS.filter(need => ratio >= need - 1e-6).length;
+// Vücudun ne kadarı iyileşti: bitirilen seviyelerin oranı.
+const healed = () => profile.stars.filter(n => n > 0).length / LEVELS.length;
+
+// Enfekte bölge soluk-yeşilimsi başlar; temizlendikçe dünyanın sağlıklı rengine döner.
+const SICK_PALETTE = ['#ecead2', '#c6c294', '#8b8a5e'];
+function mixHex(a, b, t) {
+  return '#' + [1, 3, 5].map(i => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t))
+    .toString(16).padStart(2, '0')).join('');
+}
+
+const totalStars = () => profile.stars.reduce((sum, n) => sum + (n || 0), 0);
+const isUnlocked = i => i === 0 || (profile.stars[i - 1] || 0) > 0;
+const nextLevel = () => { const i = LEVELS.findIndex((_, n) => !profile.stars[n]); return i < 0 ? LEVELS.length - 1 : i; };
+
+// ---------------------------------------------------------------- Günlük görev
+function dayKey(offset = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+const dailyDone = () => profile.daily.last === dayKey(0);
+// Dün ya da bugün tamamlanmadıysa seri bozulmuştur.
+const streakNow = () => [dayKey(0), dayKey(-1)].includes(profile.daily.last) ? profile.daily.streak : 0;
+
+function dailyLevel() {
+  const seed = Number(dayKey(0).replace(/-/g, ''));
+  return { kinds: ALL_KINDS, intro: null, rows: 30, seed, speed: 390, interval: 1.75,
+           palette: WORLDS[seed % WORLDS.length].palette };
+}
+
+// ---------------------------------------------------------------- Hücre koleksiyonu
+const SKINS = [
+  { name: 'Mercan',  colors: [[1.00, 0.47, 0.40], [1.00, 0.73, 0.22]] },
+  { name: 'Nane',    colors: [[0.24, 0.80, 0.58], [0.45, 0.86, 0.96]], stars: 10 },
+  { name: 'Limon',   colors: [[0.97, 0.83, 0.20], [0.52, 0.85, 0.32]], streak: 3 },
+  { name: 'Lavanta', colors: [[0.66, 0.52, 0.98], [1.00, 0.55, 0.80]], stars: 30 },
+  { name: 'Okyanus', colors: [[0.24, 0.58, 0.97], [0.30, 0.88, 0.84]], stars: 55 },
+  { name: 'Şeftali', colors: [[1.00, 0.63, 0.50], [1.00, 0.45, 0.62]], streak: 7 },
+  { name: 'Gece',    colors: [[0.40, 0.36, 0.70], [0.70, 0.45, 0.92]], stars: 85 },
+  { name: 'Altın',   colors: [[1.00, 0.76, 0.22], [1.00, 0.92, 0.55]], stars: 120 },
+];
+const skinOpen = skin => !skin.stars && !skin.streak ||
+  skin.stars && totalStars() >= skin.stars || skin.streak && profile.daily.bestStreak >= skin.streak;
+const openSkins = () => SKINS.filter(skinOpen).length;
+
+function applySkin() {
+  const skin = SKINS[profile.skin] && skinOpen(SKINS[profile.skin]) ? SKINS[profile.skin] : SKINS[0];
+  COLOR_SINGLE = skin.colors[0];
+}
+
+const css = c => `rgb(${c.map(v => Math.round(v * 255)).join(',')})`;
+
+// ---------------------------------------------------------------- Engeller
+// Her sıra: katı dikdörtgenler (x aralıkları) ve geçiş boşluklarının merkezleri.
+function createObstacle(kind) {
+  const w = view.w;
+  const obstacle = { kind, y: SPAWN_Y, thickness: WALL, passed: false, closest: Infinity,
+                     solids: [], safe: [], time: 0 };
+  const solid = (from, to) => obstacle.solids.push([from, to]);
+  if (kind === 'FINISH') { obstacle.safe = [w / 2]; return obstacle; }   // çarpışmasız bitiş zarı
+  if (kind === 'SIDE') {
+    if (rand() < 0.5) { solid(-40, w * SIDE_COVER); obstacle.safe = [w * (1 + SIDE_COVER) / 2]; }
+    else { solid(w * (1 - SIDE_COVER), w + 40); obstacle.safe = [w * (1 - SIDE_COVER) / 2]; }
+  } else if (kind === 'CENTER') {
+    const edge = w * (0.5 - CENTER_COVER / 2);
+    solid(edge, w - edge);
+    obstacle.safe = [edge / 2, w - edge / 2];
+  } else if (kind === 'ARMOR') {   // parçalanmayan koloni: yandan ya da ortadan
+    const shape = Math.floor(rand() * 3), edge = w * (0.5 - CENTER_COVER / 2);
+    if (shape === 0) { solid(-40, w * SIDE_COVER); obstacle.safe = [w * (1 + SIDE_COVER) / 2]; }
+    else if (shape === 1) { solid(w * (1 - SIDE_COVER), w + 40); obstacle.safe = [w * (1 - SIDE_COVER) / 2]; }
+    else { solid(edge, w - edge); obstacle.safe = [edge / 2, w - edge / 2]; }
+  } else if (kind === 'WALL') {    // boydan boya yumuşak duvar (eğitim)
+    solid(-40, w + 40);
+    obstacle.safe = [w / 2];
+  } else if (kind === 'LASER') {   // açıklığı sağa sola kayan ışın
+    obstacle.thickness = LASER_BEAM;
+    obstacle.phase = rand() * Math.PI * 2;
+    placeLaser(obstacle);
+  } else if (kind === 'TUNNEL') {
+    obstacle.thickness = TUNNEL_LENGTH;
+    const middle = w * TUNNEL_CENTERS[Math.floor(rand() * TUNNEL_CENTERS.length)];
+    solid(-40, middle - TUNNEL_WIDTH / 2);
+    solid(middle + TUNNEL_WIDTH / 2, w + 40);
+    obstacle.safe = [middle];
+  } else if (kind === 'MAGNET') {
+    if (rand() < 0.5) {
+      solid(-40, w * MAGNET_COVER); obstacle.magnet = w * MAGNET_COVER;
+      obstacle.safe = [w * (1 + MAGNET_COVER) / 2];
+    } else {
+      solid(w * (1 - MAGNET_COVER), w + 40); obstacle.magnet = w * (1 - MAGNET_COVER);
+      obstacle.safe = [w * (1 - MAGNET_COVER) / 2];
+    }
+  } else if (kind === 'VORTEX') {   // yalnızca çekirdek öldürür
+    obstacle.thickness = VORTEX_CORE * 2;
+    const onLeft = rand() < 0.5;
+    obstacle.core = w * (onLeft ? VORTEX_AT : 1 - VORTEX_AT);
+    obstacle.spin = onLeft ? 1 : -1;
+    obstacle.safe = [w * (onLeft ? 0.76 : 0.24)];
+  } else if (kind === 'BOSS') {
+    obstacle.thickness = BOSS_THICK;
+    obstacle.phase = rand() * TAU;
+    obstacle.gone = new Set();     // parçalanan virüsler
+    obstacle.soft = true;
+    placeBoss(obstacle);
+  } else {   // TWIN: iki dar kapı. CRACKED: ortası kırılabilir panel.
+    const left = w * GAP_AT, right = w * (1 - GAP_AT);
+    solid(-40, left - GAP / 2);
+    if (kind === 'CRACKED') obstacle.panel = [left + GAP / 2, right - GAP / 2];
+    else solid(left + GAP / 2, right - GAP / 2);
+    solid(right + GAP / 2, w + 40);
+    obstacle.safe = [left, right];
+  }
+  if (SOFT_KINDS.includes(kind) && kind !== 'BOSS') {
+    obstacle.soft = true;
+    obstacle.solids = obstacle.solids.flatMap(([from, to]) => {
+      const a = Math.max(from, 0), b = Math.min(to, w);
+      return chunks(a, b, Math.max(1, Math.round((b - a) / CHUNK)));
+    });
+  }
+  return obstacle;
+}
+
+// Yumuşak koloni tek tek parçalanabilen dilimlere bölünür.
+function chunks(from, to, count, firstId = 0) {
+  const width = (to - from) / count;
+  return Array.from({ length: count }, (_, i) => [from + i * width, from + (i + 1) * width, firstId + i]);
+}
+
+function placeLaser(obstacle) {
+  const middle = view.w * (0.5 + LASER_SWING * Math.sin(obstacle.phase));
+  obstacle.safe = [middle];
+  obstacle.solids = [[-40, middle - LASER_GAP / 2], [middle + LASER_GAP / 2, view.w + 40]];
+}
+
+// Boss kayar: kapılar ve gövde birlikte hareket eder.
+function placeBoss(obstacle) {
+  const shift = BOSS_SWAY * Math.sin(obstacle.phase), w = view.w;
+  const left = w * GAP_AT + shift, right = w * (1 - GAP_AT) + shift;
+  obstacle.safe = [left, right];
+  obstacle.body = [left + GAP / 2, right - GAP / 2];
+  obstacle.solids = [...chunks(-30, left - GAP / 2, 3, 0), ...chunks(right + GAP / 2, w + 30, 3, 10)]
+    .filter(chunk => !obstacle.gone.has(chunk[2]));
+  if (!obstacle.broken) obstacle.panel = obstacle.body;
+}
+
+function advanceObstacle(obstacle, dt) {
+  obstacle.time += dt;
+  if (obstacle.kind === 'BOSS') { obstacle.phase += dt * BOSS_RATE; placeBoss(obstacle); }
+  if (obstacle.kind === 'LASER') { obstacle.phase += dt * LASER_RATE; placeLaser(obstacle); }
+}
+
+// Bu konumdaki damlayı hedefinden saptıran çekim (px).
+function pullOf(obstacle, x, y) {
+  if (obstacle.crushed) return [0, 0];
+  const magnet = obstacle.kind === 'MAGNET';
+  if (!magnet && obstacle.kind !== 'VORTEX') return [0, 0];
+  const dx = (magnet ? obstacle.magnet : obstacle.core) - x, dy = obstacle.y - y;
+  const distance = Math.hypot(dx, dy), reach = magnet ? MAGNET_REACH : VORTEX_REACH;
+  if (distance >= reach || distance < 0.001) return [0, 0];
+  const ix = dx / distance, iy = dy / distance, fade = 1 - distance / reach;
+  if (magnet) return [ix * MAGNET_PULL * fade, iy * MAGNET_PULL * fade];
+  const swirl = VORTEX_SWIRL * obstacle.spin;
+  return [(ix * VORTEX_PULL + iy * swirl) * fade, (iy * VORTEX_PULL - ix * swirl) * fade];
+}
+
+function applyPull(drop) {
+  let x = 0, y = 0;
+  if (game.phase === 'PLAYING')
+    for (const obstacle of spawner.obstacles) {
+      const [px, py] = pullOf(obstacle, drop.x, drop.y);
+      x += px; y += py;
+    }
+  drop.pullX = x; drop.pullY = y;
+}
+
+function overlaps(obstacle, [from, to], x, y, radius) {
+  const half = obstacle.thickness / 2;
+  const nx = clamp(x, from, to), ny = clamp(y, obstacle.y - half, obstacle.y + half);
+  return (x - nx) ** 2 + (y - ny) ** 2 < radius * radius;
+}
+
+const hits = (obstacle, x, y, radius) =>
+  (obstacle.kind === 'VORTEX' && Math.hypot(x - obstacle.core, y - obstacle.y) < radius + VORTEX_CORE) ||
+  obstacle.solids.some(solid => overlaps(obstacle, solid, x, y, radius)) ||
+  Boolean(obstacle.panel) && overlaps(obstacle, obstacle.panel, x, y, radius);
+
+// Çarpışma yarıçapıyla en yakın tehlike arasındaki boşluk (kıl payı ölçümü).
+function clearance(obstacle, x, y, radius) {
+  const half = obstacle.thickness / 2;
+  const gapTo = ([from, to]) =>
+    Math.hypot(x - clamp(x, from, to), y - clamp(y, obstacle.y - half, obstacle.y + half));
+  const gaps = obstacle.solids.map(gapTo);
+  if (obstacle.panel) gaps.push(gapTo(obstacle.panel));
+  if (obstacle.kind === 'VORTEX') gaps.push(Math.hypot(x - obstacle.core, y - obstacle.y) - VORTEX_CORE);
+  return Math.min(...gaps) - radius;
+}
+
+const canBreak = mass => mass >= BREAK_MASS - 0.001;
+
+function tryBreak(obstacle, x, y, radius, mass) {
+  if (!obstacle.panel || !canBreak(mass) || !overlaps(obstacle, obstacle.panel, x, y, radius)) return false;
+  obstacle.panel = null;
+  obstacle.broken = true;
+  return true;
+}
+
+const isGate = kind => ['TWIN', 'CRACKED', 'LASER', 'TUNNEL', 'BOSS'].includes(kind);   // ek süre isteyen
+
+const spawner = { enabled: true, spawned: 0, obstacles: [], pickups: [], rand: Math.random, bonus: Math.random,
+                  nextKind: 'SIDE', previous: [], untilNext: 220, pickupAt: -1 };
+const rand = () => spawner.rand();       // engel dizilişi
+const bonusRand = () => spawner.bonus(); // besin ve güçlendirme (dizilişi etkilemez)
+
+// Seviyedeki toplam virüsü baştan sayar: aynı tohumla sıraları ekrana koymadan üretir.
+function countViruses(level) {
+  resetSpawner();
+  spawner.rand = seeded(level.seed);
+  let total = 0, kind = spawner.nextKind;
+  for (let i = 0; i < level.rows; i++) {
+    const obstacle = createObstacle(kind);
+    if (obstacle.soft) total += obstacle.solids.length;
+    spawner.spawned++;
+    spawner.previous.push(kind);
+    if (spawner.previous.length > 2) spawner.previous.shift();
+    kind = pickKind();
+  }
+  resetSpawner();
+  return total;
+}
+
+function resetSpawner() {
+  Object.assign(spawner, { spawned: 0, obstacles: [], pickups: [], nextKind: 'SIDE', bosses: 0,
+                           previous: [], untilNext: 220, pickupAt: -1, powerIn: POWER_EVERY, powerAt: -1 });
+}
+
+// Güçlendirme ilk seviyelerde ve sonsuzun öğretici kısmında çıkmaz.
+const powersOn = () => game.mode === 'DAILY' || game.mode === 'LEVEL' && game.levelIndex >= 2 ||
+  game.mode === 'ENDLESS' && spawner.spawned >= 10;
+
+const baseSpeed = () => game.mode === 'TUTORIAL' ? TUTORIAL_SPEED : game.level
+  ? Math.min(game.level.speed + spawner.spawned * 3, MAX_ROW_SPEED)
+  : Math.min(START_SPEED + spawner.spawned * 7, MAX_ROW_SPEED);
+const rowSpeed = () => baseSpeed() * (game.powers.SLOW > 0 ? SLOWMO : 1);
+const rowInterval = () => game.level ? game.level.interval : lerp(2.2, 1.55, clamp(spawner.spawned / 30, 0, 1));
+
+// Sonsuzda ilk dokuz sıra öğretici. Seviyede yeni engel 2. ve 6. sırada mutlaka gelir.
+// Zor sıralar art arda gelmez; aynı tür üç kez üst üste gelmez (tür azsa kural esner).
+function pickKind() {
+  const level = game.level, p = spawner.previous, last = p[p.length - 1];
+  if (!level) {
+    const tutorial = ['SIDE', 'CENTER', 'TWIN', 'ARMOR', 'CRACKED', 'MAGNET', 'LASER', 'VORTEX', 'TUNNEL'];
+    if (spawner.spawned < tutorial.length) return tutorial[spawner.spawned];
+  } else if (level.intro && [1, 5].includes(spawner.spawned) && !(isGate(last) && isGate(level.intro))) {
+    return level.intro;
+  }
+  let choices = level ? level.kinds : ALL_KINDS;
+  const keep = list => list.length ? list : choices;
+  if (isGate(last)) choices = keep(choices.filter(k => !isGate(k)));
+  if (p.length === 2 && p[0] === p[1]) choices = keep(choices.filter(k => k !== p[0]));
+  return choices[Math.floor(rand() * choices.length)];
+}
+
+function spawnRow(needMass) {
+  // Seviyede yeterli sıra çıktıysa: boss seviyesinde 3 vuruş alana dek dev virüs, sonra bitiş zarı.
+  const due = game.level && spawner.spawned >= game.level.rows;
+  const boss = due && game.level.boss && game.bossHits < BOSS_HITS;
+  if (boss && spawner.obstacles.some(o => o.kind === 'BOSS' && !o.passed)) {
+    spawner.untilNext = 60;   // ekrandaki dev virüsün sonucunu bekle
+    return;
+  }
+  const finish = due && !boss;
+  const kind = boss ? 'BOSS' : finish ? 'FINISH' : spawner.nextKind;
+  if (boss) {
+    spawner.bosses++;
+    spawner.pickups.push({ x: view.w * (0.3 + 0.4 * bonusRand()), y: SPAWN_Y + 210 });   // güç toplasın
+  }
+  const obstacle = createObstacle(kind);
+  // Uzun sıraların alt kenarı diğerleriyle aynı yerden başlasın diye daha yukarıda doğar.
+  const extra = Math.max(obstacle.thickness - WALL, 0);
+  obstacle.y = SPAWN_Y - extra / 2;
+  spawner.obstacles.push(obstacle);
+  spawner.spawned++;
+  if (finish) { spawner.enabled = false; return; }
+  introduce(kind);
+  spawner.previous.push(kind);
+  if (spawner.previous.length > 2) spawner.previous.shift();
+  spawner.nextKind = pickKind();
+  let gap = baseSpeed() * rowInterval();
+  if (isGate(kind) || isGate(spawner.nextKind)) gap *= TWIN_EXTRA;
+  spawner.untilNext = gap + extra;
+  const roll = bonusRand();
+  spawner.pickupAt = roll < 0.85 ? gap * 0.5 : -1;
+  const type = POWERS[Math.floor(bonusRand() * POWERS.length)];
+  if (--spawner.powerIn <= 0) {
+    spawner.powerIn = POWER_EVERY;
+    if (powersOn()) { spawner.powerAt = gap * 0.28; spawner.powerType = type; }
+  }
+}
+
+function stepSpawner(dt, lowestDropEdge, needMass) {
+  const travel = rowSpeed() * dt;
+  for (const obstacle of spawner.obstacles) {
+    obstacle.y += travel;
+    advanceObstacle(obstacle, dt);
+    if (!obstacle.passed && obstacle.y - obstacle.thickness / 2 > lowestDropEdge) {
+      obstacle.passed = true;
+      onObstaclePassed(obstacle);
+    }
+  }
+  for (const pickup of spawner.pickups) pickup.y += travel;
+  spawner.obstacles = spawner.obstacles.filter(o => o.y - o.thickness / 2 <= view.h + 340);
+  spawner.pickups = spawner.pickups.filter(p => p.y <= view.h + 100);
+  if (!spawner.enabled) return;
+  spawner.untilNext -= travel;
+  if (spawner.pickupAt >= 0 && spawner.untilNext <= spawner.pickupAt) {
+    spawner.pickupAt = -1;
+    const x = 90 + bonusRand() * (view.w - 180);
+    if (needMass) spawner.pickups.push({ x, y: SPAWN_Y });
+  }
+  if (spawner.powerAt >= 0 && spawner.untilNext <= spawner.powerAt) {
+    spawner.powerAt = -1;
+    spawner.pickups.push({ x: 130 + bonusRand() * (view.w - 260), y: SPAWN_Y, power: spawner.powerType });
+  }
+  if (spawner.untilNext <= 0) spawnRow(needMass);
+}
+
+// ---------------------------------------------------------------- Oyun akışı
+function resetWorld(heightRatio) {
+  game.drops = [new Drop(BASE_MASS, view.w / 2, view.h * heightRatio, COLOR_SINGLE)];
+  game.resultWait = -1;
+  resetSpawner();
+  particles = []; rings = []; popups = []; dots = []; shards = [];
+  touches.clear();
+  Object.assign(game, { paused: false, combo: 1, comboRows: 0, chain: 0, chainTime: 0, flash: 0,
+                        freeze: 0, slow: 0, shake: 0, invuln: 0,
+                        smashed: 0, cleaned: 0, rage: 0, rageTime: 0, powers: { SHIELD: 0, SHRINK: 0, SLOW: 0 } });
+}
+
+// Yeni engel ilk kez geldiğinde ne yapılacağını söyle.
+function introduce(kind) {
+  if (game.seen.has(kind)) return;
+  game.seen.add(kind);
+  const teach = game.mode === 'LEVEL' ? kind === game.level.intro || kind === 'BOSS' : game.mode === 'ENDLESS' && spawner.spawned <= 9;
+  if (teach) announce('YENİ: ' + KIND_INFO[kind][0], KIND_INFO[kind][1]);
+}
+
+function announce(title, sub) {
+  game.banners.push({ title, sub, age: 0, life: 2.2 });
+}
+
+function startRun(mode, level = null, index = -1) {
+  Object.assign(game, { mode, level, levelIndex: index, lost: 0, won: false, seen: new Set(), banners: [],
+                        palette: level ? level.palette : null, result: null, bossHits: 0, tut: null });
+  resetWorld(0.70);
+  game.cleanTotal = level ? countViruses(level) : 0;
+  spawner.rand = level ? seeded(level.seed) : Math.random;
+  spawner.bonus = level ? seeded(level.seed + 1) : Math.random;
+  spawner.enabled = true;   // önceki seviyenin bitiş zarı kapatmış olabilir
+  Object.assign(score, { value: 0, distanceLeft: 0, bestAtStart: score.best });
+  music.step = 0;
+  music.theme = null;
+  game.distance = 0;
+  game.rows = 0;
+  game.phase = 'PLAYING';
+  showScreen(null);
+  const goal = 'Virüslerin ' + percent(CLEAN_STARS[0]) + '\'unu temizle!';
+  if (mode === 'LEVEL')
+    announce(WORLDS[Math.floor(index / LEVELS_PER_WORLD)].name + ' • SEVİYE ' + (index + 1), goal);
+  if (mode === 'DAILY') announce('GÜNLÜK GÖREV', goal);
+}
+
+const startGame = () => startRun('ENDLESS');
+const startLevel = i => startRun('LEVEL', LEVELS[i], i);
+const startDaily = () => startRun('DAILY', dailyLevel());
+
+function replay() {
+  if (game.mode === 'LEVEL') startLevel(game.levelIndex);
+  else if (game.mode === 'DAILY') startDaily();
+  else startGame();
+}
+
+function openMenu() {
+  if (game.phase === 'PLAYING' && game.mode === 'ENDLESS') finishScore();   // yarıda bırakılan oyunun rekoru kaybolmasın
+  game.mode = 'ENDLESS'; game.level = null; game.palette = null; game.banners = [];
+  resetWorld(0.42);
+  game.phase = 'MENU';
+  showScreen('menu');
+}
+
+function openMap() {
+  openMenu();
+  showScreen('map');
+}
+
+function endGame() {
+  game.phase = 'GAME_OVER';
+  playSound('over');
+  game.resultWait = RESULT_DELAY;   // yanlışlıkla basılmasın
+  if (game.mode === 'ENDLESS') {
+    finishScore();
+    game.result = { title: 'PAT!', note: isNewRecord() ? 'YENİ REKOR!' : '★ En iyi: ' + score.best,
+                    buttons: [['TEKRAR', replay], ['ANA MENÜ', openMenu]] };
+  } else if (game.mode === 'LEVEL') {
+    game.result = { title: 'PAT!', note: 'Temizlik: ' + percent(cleanRatio()),
+                    buttons: [['TEKRAR', replay], ['HARİTA', openMap]] };
+  } else {
+    game.result = { title: 'PAT!', note: 'Günlük görevi bitirince serin artar.',
+                    buttons: [['TEKRAR', replay], ['ANA MENÜ', openMenu]] };
+  }
+}
+
+// Bitiş zarından geçildi. Yeterince temizlenmediyse enfeksiyon sürer.
+function winRun() {
+  const ratio = cleanRatio(), stars = starsFor(ratio);
+  game.phase = 'GAME_OVER';
+  game.resultWait = RESULT_DELAY;
+  if (game.level && !stars) {
+    playSound('over');
+    for (const drop of game.drops) drop.feel('ouch', 3);
+    game.result = { title: 'ENFEKSİYON SÜRÜYOR',
+                    note: percent(ratio) + ' temizledin. En az ' + percent(CLEAN_STARS[0]) + ' gerekli.\nVirüslerin içine dal!',
+                    buttons: [['TEKRAR', replay], game.mode === 'LEVEL' ? ['HARİTA', openMap] : ['ANA MENÜ', openMenu]] };
+    return;
+  }
+  game.won = true;
+  playSound('win');
+  vibrate(40);
+  for (const drop of game.drops) {
+    drop.feel('happy', 3);
+    burst(drop.x, drop.y - drop.radius(), [0.22, 0.84, 0.54], 30, 560);
+    burst(drop.x, drop.y - drop.radius(), [1.00, 0.73, 0.22], 30, 560);
+  }
+  const skinsBefore = openSkins(), notes = ['Temizlik: ' + percent(ratio)];
+  if (stars < CLEAN_STARS.length) notes.push('Sonraki yıldız: ' + percent(CLEAN_STARS[stars]));
+  if (game.mode === 'LEVEL') {
+    const i = game.levelIndex, world = WORLDS[Math.floor(i / LEVELS_PER_WORLD)];
+    profile.stars[i] = Math.max(profile.stars[i] || 0, stars);
+    const last = i === LEVELS.length - 1;
+    let title = 'BÖLGE TEMİZ!';
+    if (game.level.boss) {
+      title = world.name + ' KURTARILDI!';
+      if (!last) notes.push('Sıradaki: ' + WORLDS[(i + 1) / LEVELS_PER_WORLD].name);
+    }
+    if (last) title = 'VÜCUT KURTULDU!';
+    notes.push('Vücut ' + percent(healed()) + ' iyileşti');
+    game.result = { title, stars,
+                    buttons: last ? [['HARİTA', openMap], ['TEKRAR', replay]]
+                                  : [['SONRAKİ', () => startLevel(i + 1)], ['TEKRAR', replay], ['HARİTA', openMap]] };
+  } else {
+    const daily = profile.daily, today = dayKey(0);
+    if (daily.last !== today) {
+      daily.streak = daily.last === dayKey(-1) ? daily.streak + 1 : 1;
+      daily.last = today;
+      daily.bestStreak = Math.max(daily.bestStreak, daily.streak);
+    }
+    if (daily.day !== today) { daily.day = today; daily.best = 0; }
+    daily.best = Math.max(daily.best, score.value);
+    notes.push('SERİ: ' + daily.streak + ' GÜN', 'Yarın yeni görev seni bekliyor.');
+    game.result = { title: 'GÖREV TAMAM!', stars, buttons: [['ANA MENÜ', openMenu], ['TEKRAR', replay]] };
+  }
+  if (openSkins() > skinsBefore) notes.push('Yeni hücre açıldı!');
+  game.result.note = notes.join('\n');
+  saveData();
+}
+
+// Hücre yok olur: oyun biter. Eğitimde ölüm yok, adım baştan.
+function loseDrop(drop) {
+  const index = game.drops.indexOf(drop);
+  if (index < 0) return;
+  if (game.mode === 'TUTORIAL') {
+    burst(drop.x, drop.y, COLOR_LOSE, 30, 420);
+    playSound('lose');
+    shake(10);
+    tutorialRetry();
+    return;
+  }
+  game.lost++;
+  burst(drop.x, drop.y, COLOR_SINGLE, 40, 520);
+  rings.push({ x: drop.x, y: drop.y, radius: drop.radius(), age: 0, color: COLOR_LOSE });
+  playSound('lose');
+  vibrate(70);
+  splash(drop.x, drop.y, COLOR_SINGLE, drop.radius());
+  shake(16);
+  Object.assign(game, { freeze: LOSE_FREEZE, combo: 1, comboRows: 0, chain: 0, chainTime: 0 });
+  game.drops.splice(index, 1);
+  endGame();
+}
+
+const canAfford = (drop, cost) => drop.mass - cost >= MIN_MASS - 0.001;
+
+// Parçalanmayan tehlikeye çarpma: kalkan yoksa kütle gider; yetmezse oyun biter.
+function hardHit(drop) {
+  if (game.invuln > 0) return;
+  if (game.powers.SHIELD > 0) { popShield(drop); return; }
+  if (game.mode === 'TUTORIAL' || !canAfford(drop, HIT_COST)) { loseDrop(drop); return; }
+  drop.mass -= HIT_COST;
+  game.lost++;
+  Object.assign(game, { invuln: HURT_SAFE, freeze: LOSE_FREEZE, combo: 1, comboRows: 0, chain: 0, chainTime: 0 });
+  game.rage *= 0.5;
+  drop.feel('ouch', 1.1);
+  drop.addWobble(0.22);
+  burst(drop.x, drop.y, COLOR_SINGLE, 26, 460);
+  splash(drop.x, drop.y, COLOR_SINGLE, drop.radius());
+  addPopup('-' + HIT_COST, drop.x, drop.y - drop.radius() - 30, COLOR_LOSE);
+  shake(15);
+  playSound('lose');
+  vibrate(60);
+}
+
+// Bir virüs dilimi parçalanır.
+function smash(drop, obstacle, chunk, free) {
+  const x = clamp((chunk[0] + chunk[1]) / 2, 0, view.w);
+  if (!free) drop.mass -= SMASH_COST;
+  obstacle.solids.splice(obstacle.solids.indexOf(chunk), 1);
+  if (obstacle.gone) obstacle.gone.add(chunk[2]);
+  obstacle.smashed = true;
+  game.smashed++;
+  if (obstacle.kind !== 'BOSS') game.cleaned++;
+  if (game.rageTime <= 0 && (game.rage += 1 / RAGE_NEED) >= 1 - 1e-6) startRage(drop);
+  const points = award(SMASH_POINTS);
+  const chain = ++game.chain;   // art arda parçalama: ses, parçacık ve sarsıntı büyür
+  game.chainTime = CHAIN_WINDOW;
+  const heat = Math.min(chain - 1, 12);
+  shatter(x, obstacle.y, obstacle.thickness / 2, drop);
+  if (heat > 2) burst(x, obstacle.y, [0.64, 0.39, 0.79], heat * 2, 300 + heat * 25);
+  addPopup('+' + points, x, obstacle.y - 40, COLOR_SMASH, 36 + heat * 1.5);
+  if (chain % 5 === 0)
+    addPopup(chain + ' ZİNCİR!', view.w / 2, drop.y - 130, [0.93, 0.36, 0.05], 54);
+  drop.addWobble(0.09 + heat * 0.01);
+  drop.feel('happy', 0.4);
+  shake(7 + heat * 0.6);
+  playSound('smash', chain);
+  vibrate(18);
+}
+
+function startRage(drop) {
+  game.rage = 0;
+  game.rageTime = RAGE_TIME;
+  addPopup('ÖFKE MODU!', view.w / 2, drop.y - 150, [0.93, 0.36, 0.05]);
+  drop.addWobble(0.22);
+  drop.feel('happy', RAGE_TIME);
+  rings.push({ x: drop.x, y: drop.y, radius: drop.radius(), age: 0, color: [1.00, 0.62, 0.10] });
+  rings.push({ x: drop.x, y: drop.y, radius: drop.radius() * 2, age: -0.08, color: [1.00, 0.85, 0.25] });
+  burst(drop.x, drop.y, [1.00, 0.72, 0.15], 60, 640);
+  game.flash = 1;
+  shake(14);
+  playSound('rage');
+  vibrate(70);
+}
+
+// Öfkedeyken zırh da dayanmaz: değilen zırhlı koloni tümden dağılır.
+function crushArmor(drop, obstacle) {
+  for (const solid of obstacle.solids.slice()) {
+    if (!overlaps(obstacle, solid, drop.x, drop.y, drop.radius() * HIT_FACTOR)) continue;
+    obstacle.solids.splice(obstacle.solids.indexOf(solid), 1);
+    obstacle.smashed = true;
+    obstacle.crushed = true;   // mıknatıs da dağılır
+    for (let x = Math.max(solid[0], 0) + 26; x < Math.min(solid[1], view.w); x += 70)
+      shatter(x, obstacle.y, WALL / 2, drop, '#7d87a3');
+    addPopup('+' + award(SMASH_POINTS * 5), drop.x, obstacle.y - 40, COLOR_SMASH);
+    shake(15);
+    playSound('break');
+    vibrate(40);
+  }
+}
+
+function checkCollisions() {
+  const drop = game.drops[0];
+  if (!drop) return;
+  for (const obstacle of spawner.obstacles) {
+    const reach = drop.radius() * HIT_FACTOR, raging = game.rageTime > 0;
+    // Öfkedeyken kabuk kütleye bakmadan kırılır.
+    if (tryBreak(obstacle, drop.x, drop.y, reach, raging ? BASE_MASS : drop.mass)) onWallBroken(drop);
+    if (obstacle.soft) {
+      if (game.invuln <= 0 || raging) {
+        for (const chunk of obstacle.solids.slice()) {
+          if (!overlaps(obstacle, chunk, drop.x, drop.y, drop.radius() * HIT_FACTOR)) continue;
+          const free = game.powers.SHIELD > 0 || game.rageTime > 0;   // kalkan ve öfke: bedava
+          if (!free && !canAfford(drop, SMASH_COST)) { loseDrop(drop); break; }
+          smash(drop, obstacle, chunk, free);
+        }
+        if (!raging && game.phase === 'PLAYING' && obstacle.panel &&
+            overlaps(obstacle, obstacle.panel, drop.x, drop.y, drop.radius() * HIT_FACTOR)) hardHit(drop);
+      }
+    } else if (raging) {   // lazer, tünel ve girdabın içinden geçilir
+      if (obstacle.kind === 'ARMOR' || obstacle.kind === 'MAGNET') crushArmor(drop, obstacle);
+    } else if (hits(obstacle, drop.x, drop.y, reach)) hardHit(drop);
+    if (game.phase !== 'PLAYING' || game.drops[0] !== drop) return;
+    if (!obstacle.passed && !obstacle.smashed && !obstacle.broken)
+      obstacle.closest = Math.min(obstacle.closest, clearance(obstacle, drop.x, drop.y, reach));
+  }
+}
+
+function onWallBroken(drop) {
+  const y = drop.y - drop.radius();
+  const points = award(BREAK_POINTS);
+  shatter(drop.x, y, WALL / 2, drop, '#f6dfae');
+  shake(11);
+  game.freeze = BREAK_FREEZE;
+  drop.addWobble(0.18);
+  drop.feel('happy', 0.8);
+  burst(drop.x, y, COLOR_PANEL, 36, 520);
+  rings.push({ x: drop.x, y, radius: drop.radius() * 0.7, age: 0, color: COLOR_PANEL });
+  addPopup('KIRDIN +' + points, drop.x, y - 60, COLOR_PANEL);
+  playSound('break');
+  vibrate(45);
+}
+
+// Kalkan bir çarpmayı yutar; ardından kısa süre dokunulmazlık.
+function popShield(drop) {
+  game.powers.SHIELD = 0;
+  game.invuln = 1.2;
+  burst(drop.x, drop.y, [0.25, 0.61, 0.94], 30, 480);
+  rings.push({ x: drop.x, y: drop.y, radius: drop.radius() + 14, age: 0, color: [0.25, 0.61, 0.94] });
+  addPopup('KALKAN!', drop.x, drop.y - drop.radius() - 40, [0.25, 0.61, 0.94]);
+  drop.feel('wow', 0.8);
+  shake(9);
+  playSound('break');
+  vibrate(40);
+}
+
+function activatePower(type, drop) {
+  const info = POWER_INFO[type];
+  game.powers[type] = info.time;
+  addPopup(info.name + '!', drop.x, drop.y - drop.radius() - 40, hexColor(info.color));
+  drop.feel('happy', 0.8);
+  burst(drop.x, drop.y, hexColor(info.color), 22, 320);
+  playSound('power');
+  vibrate(25);
+}
+
+const hexColor = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+function updatePowers(dt) {
+  game.invuln = Math.max(game.invuln - dt, 0);
+  game.flash = Math.max(game.flash - dt * 2.5, 0);
+  if (game.chainTime > 0 && (game.chainTime -= dt) <= 0) {   // zincir koptu
+    if (game.chain >= 4) playSound('chainEnd');
+    game.chain = 0;
+  }
+  if (game.rageTime > 0 && (game.rageTime = Math.max(game.rageTime - dt, 0)) === 0)
+    game.invuln = Math.max(game.invuln, HURT_SAFE);   // küçülürken bir şeyin içinde kalmasın
+  for (const type of POWERS) {
+    if (game.powers[type] <= 0) continue;
+    game.powers[type] = Math.max(game.powers[type] - dt, 0);
+    if (type === 'SHRINK' && !game.powers.SHRINK) game.invuln = Math.max(game.invuln, 0.8);   // büyürken çarpmasın
+  }
+}
+
+function checkPickups() {
+  spawner.pickups = spawner.pickups.filter(pickup => {
+    const drop = game.drops.find(d =>
+      Math.hypot(d.x - pickup.x, d.y - pickup.y) < d.radius() + PICKUP_RADIUS * (pickup.power ? 1.3 : 1));
+    if (!drop) return true;
+    if (pickup.power) { activatePower(pickup.power, drop); return false; }
+    const gain = Math.min(PICKUP_VALUE, BASE_MASS - drop.mass);
+    if (gain > 0) { drop.mass += gain; drop.addWobble(0.12); }
+    drop.feel('happy', 0.6);
+    score.value += PICKUP_POINTS;
+    burst(pickup.x, pickup.y, COLOR_PICKUP, 14, 240);
+    addPopup('+' + PICKUP_POINTS, pickup.x, pickup.y, COLOR_PICKUP);
+    playSound('pickup');
+    return false;
+  });
+}
+
+// Puanı kombo çarpanıyla ekler, eklenen miktarı döndürür.
+function award(base) {
+  const points = base * game.combo;
+  score.value += points;
+  return points;
+}
+
+function onNearMiss(x, y) {
+  addPopup('KIL PAYI +' + award(NEAR_POINTS), x, y - 46, COLOR_NEAR);
+  game.slow = SLOW_TIME;
+  for (const drop of game.drops) drop.feel('wow', 0.6);
+  playSound('near');
+  vibrate(20);
+}
+
+function onBossPassed(obstacle) {
+  if (!obstacle.smashed && !obstacle.broken) {
+    announce('ISKALADIN!', 'İçine dalıp parçala');
+    return;
+  }
+  game.bossHits++;
+  const drop = game.drops[0], points = award(BOSS_POINTS);
+  addPopup('VURUŞ! +' + points, view.w / 2, obstacle.y - 90, COLOR_LOSE);
+  shake(14);
+  playSound('boss');
+  vibrate(60);
+  burst(view.w / 2 + BOSS_SWAY * Math.sin(obstacle.phase), obstacle.y, [0.48, 0.25, 0.63], 40, 600);
+  drop.feel('happy', 1);
+  if (game.bossHits >= BOSS_HITS) announce('DEV VİRÜS YENİLDİ!', 'Çıkışa koş!');
+}
+
+function onObstaclePassed(obstacle) {
+  if (obstacle && obstacle.kind === 'FINISH') { winRun(); return; }
+  if (obstacle && obstacle.kind === 'BOSS') onBossPassed(obstacle);
+  game.rows++;
+  const points = award(PASS_POINTS), drop = game.drops[0], y = drop.y - drop.radius() - 24;
+  addPopup('+' + points, drop.x, y, COLOR_WHITE);
+  // Kombo: art arda sıralarda bir şey parçaladıkça çarpan büyür.
+  if (obstacle && (obstacle.smashed || obstacle.broken)) {
+    game.combo = Math.min(game.combo + 1, COMBO_MAX);
+    game.comboRows = COMBO_ROWS;
+  } else {
+    if (obstacle && obstacle.closest < NEAR_MARGIN) onNearMiss(drop.x, y);
+    if (game.combo > 1 && --game.comboRows <= 0) game.combo = 1;
+  }
+}
+
+// ---------------------------------------------------------------- İlk açılış eğitimi
+// Her adım oynayarak öğretir; ölüm yok, hata olursa adım baştan başlar.
+const TUTORIAL_STEPS = [
+  { id: 'move',  title: 'SÜRÜKLE',  sub: 'Parmağını kaydır, hücre peşinden gelsin' },
+  { id: 'smash', title: 'PARÇALA',  sub: 'Mor virüslere çarp: dağılsınlar!', spawn: 'WALL' },
+  { id: 'food',  title: 'BESLEN',   sub: 'Parçalamak güç harcar. Yeşil besini topla' },
+  { id: 'break', title: 'KABUK',    sub: '70+ kütle kabuğu bedavaya kırar', spawn: 'CRACKED' },
+  { id: 'avoid', title: 'KAÇ!',     sub: 'Zırhlı gri virüs parçalanmaz', spawn: 'ARMOR' },
+  { id: 'done',  title: 'VÜCUDU KURTAR!', sub: 'Parçaladıkça ÖFKE dolar. Bölgeyi temizle!' },
+];
+
+function startTutorial() {
+  startRun('TUTORIAL');
+  spawner.enabled = false;
+  game.tut = { step: 0, moved: 0, spawnIn: 0, row: null, wait: 0 };
+  element('skipButton').hidden = false;
+}
+
+function enterStep(index) {
+  Object.assign(game.tut, { step: index, moved: 0, spawnIn: 1.0, row: null, wait: 3.2 });
+}
+
+function nextStep() {
+  playSound('pickup');
+  const drop = game.drops[0];
+  addPopup('TAMAM!', drop.x, drop.y - drop.radius() - 40, [0.09, 0.54, 0.32]);
+  for (const piece of game.drops) piece.feel('happy', 0.8);
+  enterStep(game.tut.step + 1);
+}
+
+function finishTutorial() {
+  profile.tutorialDone = true;
+  saveData();
+  element('skipButton').hidden = true;
+}
+
+function tutorialRetry() {
+  game.drops = [new Drop(BASE_MASS, view.w / 2, view.h * 0.70, COLOR_SINGLE)];
+  spawner.obstacles = [];
+  spawner.pickups = [];
+  touches.clear();
+  enterStep(game.tut.step);
+  announce('TEKRAR DENE', 'Acele etme, engel yavaş geliyor');
+}
+
+function updateTutorial(dt) {
+  const tut = game.tut, step = TUTORIAL_STEPS[tut.step], drop = game.drops[0];
+  if (step.spawn && !tut.row && (tut.spawnIn -= dt) <= 0) {
+    tut.row = createObstacle(step.spawn);
+    spawner.obstacles.push(tut.row);
+  }
+  if (step.id === 'move') {
+    tut.moved += Math.hypot(drop.vx, drop.vy) * dt;
+    if (tut.moved > 520) nextStep();
+  } else if (step.id === 'smash') {
+    if (tut.row && tut.row.passed) {
+      if (tut.row.smashed) nextStep(); else enterStep(tut.step);
+    }
+  } else if (step.id === 'food') {
+    if (!tut.row) { tut.row = {}; drop.mass = Math.min(drop.mass, 65); tut.goal = drop.mass; }
+    if (drop.mass > tut.goal + 0.5) nextStep();
+    else if (!spawner.pickups.length && (tut.spawnIn -= dt) <= 0) {
+      spawner.pickups.push({ x: view.w * (drop.x < view.w / 2 ? 0.68 : 0.32), y: SPAWN_Y });
+      tut.spawnIn = 0.4;
+    }
+  } else if (step.id === 'break') {
+    drop.mass = Math.max(drop.mass, BASE_MASS);   // kabuk adımında güç tam olsun
+    if (tut.row && tut.row.passed) {
+      if (tut.row.broken) nextStep(); else enterStep(tut.step);
+    }
+  } else if (step.id === 'avoid') {
+    if (tut.row && tut.row.passed) nextStep();
+  } else if ((tut.wait -= dt) <= 0) {
+    finishTutorial();
+    startLevel(0);
+  }
+}
+
+// Eğitim yönergesi ve parmak ipucu.
+function drawTutorial(places) {
+  const tut = game.tut, step = TUTORIAL_STEPS[tut.step], time = performance.now() / 1000;
+  label(step.title, view.w / 2, 150, 66);
+  label(step.sub, view.w / 2, 205, 30, '#168a52');
+  for (let i = 0; i < TUTORIAL_STEPS.length - 1; i++) {   // ilerleme noktaları
+    const x = view.w / 2 + (i - 2) * 30;
+    disc(x, 245, 9, INK, front);
+    disc(x, 245, 5.5, i < tut.step ? '#38d68a' : i === tut.step ? '#ffb938' : '#fff8ec', front);
+  }
+  const finger = (x, y, press) => {
+    disc(x, y, 30 * (press ? 0.85 : 1), 'rgba(255,255,255,0.8)', front);
+    ring(x, y, 30 * (press ? 0.85 : 1), INK, 5, 0, TAU, front);
+    if (press) ring(x, y, 46 + (time * 60) % 30, `rgba(58,33,80,${0.5 - ((time * 2) % 1) * 0.5})`, 4, 0, TAU, front);
+  };
+  const first = places[0];
+  if (!first) return;
+  if (step.id === 'move') finger(view.w / 2 + Math.sin(time * 2.4) * 160, Math.min(first.y + 170, view.h - 60), false);
+  const target = tut.row && !tut.row.passed && tut.row.safe;
+  if (step.id === 'smash' && target) arrow(first.x, first.y - 90, first.x, Math.max(tut.row.y + 50, first.y - 220));
+  if (step.id === 'food' && spawner.pickups.length) {
+    const food = spawner.pickups[0];
+    if (food.y > 0 && food.y < first.y - 100) arrow(first.x, first.y - 90, food.x, food.y + 40);
+  }
+  if (step.id === 'break' && target) arrow(first.x, first.y - 90, view.w / 2, Math.max(tut.row.y + 70, first.y - 220));
+  if (step.id === 'avoid' && target) arrow(first.x, first.y - 90, target[0], Math.max(tut.row.y + 70, first.y - 220));
+}
+
+// Yeşil ok: nereye gidileceğini gösterir.
+function arrow(x1, y1, x2, y2) {
+  const angle = Math.atan2(y2 - y1, x2 - x1), head = 26;
+  front.lineCap = 'round';
+  front.setLineDash([2, 16]);
+  line(front, x1, y1, x2, y2, '#168a52', 8);
+  front.setLineDash([]);
+  front.fillStyle = '#38d68a';
+  front.strokeStyle = INK;
+  front.lineWidth = 5;
+  front.beginPath();
+  front.moveTo(x2 + Math.cos(angle) * head, y2 + Math.sin(angle) * head);
+  front.lineTo(x2 + Math.cos(angle + 2.4) * head, y2 + Math.sin(angle + 2.4) * head);
+  front.lineTo(x2 + Math.cos(angle - 2.4) * head, y2 + Math.sin(angle - 2.4) * head);
+  front.closePath();
+  front.fill();
+  front.stroke();
+}
+
+// ---------------------------------------------------------------- Menü ekranları
+const screens = ['menu', 'settings', 'result', 'pause', 'map', 'skins'].map(id => document.getElementById(id));
+const element = id => document.getElementById(id);
+const starText = (n, of = 3) => Array.from({ length: of }, (_, i) => `<span class="${i < n ? 'on' : 'off'}">★</span>`).join('');
+
+function showScreen(name) {
+  for (const screen of screens) screen.hidden = screen.id !== name;
+  element('pauseButton').hidden = !(game.phase === 'PLAYING' && !name);
+  element('skipButton').hidden = !(game.phase === 'PLAYING' && game.mode === 'TUTORIAL' && !name);
+  if (name === 'menu') {
+    const streak = streakNow();
+    element('menuStatus').style.whiteSpace = 'pre-line';
+    element('menuStatus').textContent = `VÜCUT ${percent(healed())} İYİLEŞTİ\n★ ${totalStars()}/${LEVELS.length * 3}` +
+      (streak ? `  •  SERİ ${streak}` : '');
+    element('dailyButton').classList.toggle('new', !dailyDone());
+    element('dailyButton').textContent = dailyDone() ? 'GÜNLÜK ✓' : 'GÜNLÜK GÖREV';
+  }
+  if (name === 'settings') {
+    element('musicButton').textContent = 'MÜZİK: ' + (score.music ? 'AÇIK' : 'KAPALI');
+    element('soundButton').textContent = 'EFEKTLER: ' + (score.sound ? 'AÇIK' : 'KAPALI');
+    element('vibrationButton').textContent = 'TİTREŞİM: ' + (score.vibration ? 'AÇIK' : 'KAPALI');
+  }
+  if (name === 'map') renderMap();
+  if (name === 'skins') renderSkins();
+  if (name === 'result') {
+    const result = game.result;
+    element('resultTitle').textContent = result.title;
+    element('resultTitle').style.fontSize = `calc(var(--u)*${result.title.length > 14 ? 44 : 62})`;
+    element('resultTitle').style.color = game.won ? '#1f9d57' : '';
+    element('resultStars').hidden = !result.stars;
+    element('resultStars').innerHTML = result.stars ? starText(result.stars) : '';
+    element('resultScore').textContent = score.value;
+    element('resultNote').textContent = result.note || '';
+    element('resultNote').style.whiteSpace = 'pre-line';
+    document.querySelectorAll('#result [data-action^=result]').forEach((button, i) => {
+      button.hidden = !result.buttons[i];
+      if (result.buttons[i]) button.textContent = result.buttons[i][0];
+    });
+  }
+}
+
+function renderMap() {
+  const list = element('mapList'), current = nextLevel();
+  element('mapStars').textContent = '★ ' + totalStars();
+  list.innerHTML = '';
+  WORLDS.forEach((world, w) => {
+    const first = w * LEVELS_PER_WORLD, stars = profile.stars.slice(first, first + LEVELS_PER_WORLD);
+    const section = document.createElement('section');
+    section.className = 'world';
+    section.style.background = world.palette[1];
+    const cleared = stars.filter(n => n > 0).length;
+    const state = cleared === LEVELS_PER_WORLD ? '✓ KURTARILDI' : percent(cleared / LEVELS_PER_WORLD) + ' iyileşti';
+    section.innerHTML = `<h2><span>${w + 1}. ${world.name}</span></h2>` +
+      `<h2 style="font-size:calc(var(--u)*28)"><span>${state}</span>` +
+      `<span>★ ${stars.reduce((a, n) => a + (n || 0), 0)}/${LEVELS_PER_WORLD * 3}</span></h2>`;
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    for (let i = first; i < first + LEVELS_PER_WORLD; i++) {
+      const button = document.createElement('button');
+      button.className = 'lvl' + (i === current ? ' current' : '');
+      button.disabled = !isUnlocked(i);
+      button.innerHTML = `${i + 1}<span class="stars">${starText(profile.stars[i] || 0)}</span>`;
+      button.setAttribute('aria-label', 'Seviye ' + (i + 1));
+      button.addEventListener('click', () => { unlockAudio(); playSound('click'); startLevel(i); });
+      grid.appendChild(button);
+    }
+    section.appendChild(grid);
+    list.appendChild(section);
+  });
+  const target = list.querySelector('.current');
+  if (target) requestAnimationFrame(() => target.scrollIntoView({ block: 'center' }));
+}
+
+function renderSkins() {
+  const list = element('skinList');
+  list.innerHTML = '';
+  SKINS.forEach((skin, i) => {
+    const open = skinOpen(skin), chosen = open && i === profile.skin;
+    const button = document.createElement('button');
+    button.className = 'skin' + (chosen ? ' chosen' : '');
+    button.disabled = !open;
+    const need = skin.stars ? '★ ' + skin.stars : 'SERİ ' + skin.streak;
+    button.innerHTML = `<span class="blob" style="background:${css(skin.colors[0])}">` +
+      `<i style="background:${css(skin.colors[1])}"></i></span>${skin.name}` +
+      `<small style="font-size:calc(var(--u)*26)">${chosen ? 'SEÇİLİ' : open ? 'SEÇ' : need}</small>`;
+    button.addEventListener('click', () => {
+      unlockAudio(); playSound('click');
+      profile.skin = i;
+      applySkin();
+      saveData();
+      for (const drop of game.drops) drop.targetColor = COLOR_SINGLE;
+      renderSkins();
+    });
+    list.appendChild(button);
+  });
+}
+
+function setPaused(on) {
+  if (on === game.paused || (on && game.phase !== 'PLAYING')) return;
+  game.paused = on;
+  touches.clear();
+  keys.clear();
+  for (const drop of game.drops) drop.hold();
+  showScreen(on ? 'pause' : null);
+}
+
+const actions = {
+  pause: () => setPaused(true),
+  resume: () => setPaused(false),
+  map: () => profile.tutorialDone ? showScreen('map') : startTutorial(),
+  tutorial: () => startTutorial(),
+  skipTutorial: () => { finishTutorial(); openMap(); },
+  daily: () => startDaily(),
+  endless: () => startGame(),
+  skins: () => showScreen('skins'),
+  result0: () => game.result.buttons[0][1](),
+  result1: () => game.result.buttons[1][1](),
+  result2: () => game.result.buttons[2][1](),
+  menu: () => openMenu(),
+  settings: () => showScreen('settings'),
+  back: () => showScreen('menu'),
+  music: () => { score.music = !score.music; saveData(); showScreen('settings'); },
+  sound: () => { score.sound = !score.sound; saveData(); showScreen('settings'); },
+  vibration: () => { score.vibration = !score.vibration; saveData(); vibrate(30); showScreen('settings'); },
+};
+
+for (const button of document.querySelectorAll('[data-action]')) {
+  button.addEventListener('click', () => {
+    unlockAudio();
+    button.blur();   // Boşluk tuşu düğmeye yeniden basmasın
+    actions[button.dataset.action]();
+    playSound('click');
+  });
+}
+
+// ---------------------------------------------------------------- Giriş
+const touches = new Map();   // pointerId -> parmak bilgisi
+const keys = new Set();
+let order = 0;
+
+function toWorld(event) {
+  const box = stage.getBoundingClientRect();
+  return { x: (event.clientX - box.left) * view.w / box.width,
+           y: (event.clientY - box.top) * view.h / box.height };
+}
+
+const newTouch = (x, y) => ({ x, y, order: ++order });
+
+function drag(dx, dy) {
+  if (game.paused || game.phase !== 'PLAYING' || !game.drops.length) return;
+  game.drops[0].addDrag(dx * DRAG_SENSITIVITY, dy * DRAG_SENSITIVITY);
+}
+
+stage.addEventListener('pointerdown', event => {
+  if (game.phase !== 'PLAYING' || event.target.closest('button')) return;   // düğmeler normal çalışsın
+  if (event.pointerType === 'mouse' && event.button !== 0) return;
+  event.preventDefault();
+  unlockAudio();
+  try { stage.setPointerCapture(event.pointerId); } catch (_) { /* yapay olay */ }
+  const at = toWorld(event);
+  touches.set(event.pointerId, newTouch(at.x, at.y));
+});
+
+stage.addEventListener('pointermove', event => {
+  const touch = touches.get(event.pointerId);
+  if (!touch) return;
+  const at = toWorld(event);
+  const dx = at.x - touch.x, dy = at.y - touch.y;
+  touch.x = at.x; touch.y = at.y;
+  // Birden çok parmak varsa yalnızca ilk basan yönlendirir.
+  if ([...touches.values()].every(other => other.order >= touch.order)) drag(dx, dy);
+});
+
+stage.addEventListener('pointerup', event => touches.delete(event.pointerId));
+
+stage.addEventListener('pointercancel', event => touches.delete(event.pointerId));
+stage.addEventListener('contextmenu', event => event.preventDefault());
+
+window.addEventListener('keydown', event => {
+  if (event.code === 'Space' || event.code.startsWith('Arrow')) event.preventDefault();
+  unlockAudio();
+  if (event.code === 'Escape' && !event.repeat) {
+    if (game.phase === 'PLAYING') setPaused(!game.paused);
+    else if (game.phase === 'GAME_OVER') openMenu();
+  }
+  // Oyun sonu ekranı göründükten sonra Boşluk yeniden başlatır.
+  if (event.code === 'Space' && !event.repeat && game.phase === 'GAME_OVER' && game.resultWait < 0) actions.result0();
+  keys.add(event.code);
+});
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => { touches.clear(); keys.clear(); });
+// Telefonda uygulama/sekme değişince oyun kendiliğinden durur.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { setPaused(true); audio?.suspend(); }
+  else audio?.resume();
+});
+// Menü müziği ekrana ilk dokunuşta başlayabilsin.
+window.addEventListener('pointerdown', () => unlockAudio());
+window.addEventListener('touchend', () => unlockAudio(), { passive: true });
+
+// Bilgisayarda: ok tuşları ya da WASD.
+function applyKeys(dt) {
+  const down = (...codes) => codes.some(code => keys.has(code)) ? 1 : 0;
+  const x = down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA');
+  const y = down('ArrowDown', 'KeyS') - down('ArrowUp', 'KeyW');
+  if (x || y) {
+    const n = Math.hypot(x, y);
+    drag(x / n * KEY_SPEED * dt, y / n * KEY_SPEED * dt);
+  }
+}
+
+// ---------------------------------------------------------------- Ses
+// Ses dosyası yok: müzik ve efektler Web Audio ile anında üretilir.
+let audio = null;
+let sfxBus = null, musicBus = null, noiseBuffer = null;
+const hums = {};   // sürekli engel sesleri
+
+function unlockAudio() {
+  // Tarayıcılar sesi ancak kullanıcı etkileşiminden sonra açar.
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (!Context) return;
+  if (!audio) {
+    // 24 kHz: telefon hoparlörü bunun üstünü zaten çalamaz; ses işleme yükü yarıya iner.
+    try { audio = new Context({ sampleRate: 24000, latencyHint: 'interactive' }); }
+    catch (_) { audio = new Context(); }
+    buildAudio();
+    setInterval(audioTick, 25);
+  }
+  if (audio.state === 'suspended' && !document.hidden) audio.resume();
+}
+
+function buildAudio() {
+  const master = audio.createDynamicsCompressor();
+  master.threshold.value = -12;
+  master.ratio.value = 8;
+  master.connect(audio.destination);
+  sfxBus = audio.createGain();
+  sfxBus.gain.value = 1.6;
+  sfxBus.connect(master);
+  musicBus = audio.createGain();
+  musicBus.gain.value = 0;
+  buildMusic(master);
+
+  noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  buildHums();
+}
+
+// Tek nota: frekans istenirse kayar, ses hızla açılıp sönümlenir.
+function tone(time, freq, length, { type = 'sine', volume = 0.2, slideTo = 0, attack = 0.008, bus = sfxBus } = {}) {
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, time);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, time + length);
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(volume, time + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + length);
+  osc.connect(gain).connect(bus);
+  osc.start(time);
+  osc.stop(time + length + 0.03);
+}
+
+// Süzülmüş gürültü: vurmalılar, sıçrama ve kırılma.
+function noise(time, length, { volume = 0.2, filter = 'bandpass', freq = 1200, slideTo = 0, q = 1, bus = sfxBus } = {}) {
+  const source = audio.createBufferSource(), band = audio.createBiquadFilter(), gain = audio.createGain();
+  source.buffer = noiseBuffer;
+  band.type = filter;
+  band.Q.value = q;
+  band.frequency.setValueAtTime(freq, time);
+  if (slideTo) band.frequency.exponentialRampToValueAtTime(slideTo, time + length);
+  gain.gain.setValueAtTime(volume, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + length);
+  source.connect(band).connect(gain).connect(bus);
+  source.start(time, Math.random() * 0.5, length + 0.03);
+}
+
+// ---------------------------------------------------------------- Efektler (ses)
+const SOUNDS = {
+  smash(t, v, chain = 1) {   // ıslak "çat-şap": virüs dağılır; zincirde nota yükselir
+    noise(t, 0.16, { volume: 0.26, filter: 'lowpass', freq: 3200 * v, slideTo: 300 });
+    noise(t + 0.015, 0.07, { volume: 0.16, freq: 2100 * v, q: 5 });
+    tone(t, 330 * v, 0.13, { type: 'triangle', slideTo: 80, volume: 0.24 });
+    if (chain < 2) return;
+    // tavan ~2 kHz: daha tizi kulak tırmalar; pentatonik: hep uyumlu
+    const step = Math.min(chain - 2, 10), scale = [0, 2, 4, 7, 9];
+    const note = 72 + scale[step % 5] + 12 * Math.floor(step / 5);
+    tone(t, pitch(note), 0.22, { type: 'triangle', volume: 0.16 });
+    tone(t, pitch(note + 12), 0.14, { type: 'sine', volume: 0.07 });
+    if (chain >= 6) noise(t, 0.12, { volume: 0.07, filter: 'highpass', freq: 6000 });
+  },
+  chainEnd(t) {   // zincir koptu: iki nota aşağı
+    [79, 72].forEach((note, i) => tone(t + i * 0.07, pitch(note), 0.16, { type: 'triangle', volume: 0.12 }));
+  },
+  pickup(t, v) {
+    [76, 81, 88].forEach((note, i) => tone(t + i * 0.055, pitch(note) * v, 0.14, { type: 'triangle', volume: 0.22 }));
+  },
+  near(t, v) {    // hızlı "vınn" + parıltı
+    noise(t, 0.22, { volume: 0.18, freq: 700, slideTo: 4200, q: 3 });
+    tone(t + 0.05, pitch(93) * v, 0.18, { volume: 0.16 });
+  },
+  break(t, v) {   // kabuk kırılması: çıtırtılar
+    for (let i = 0; i < 5; i++)
+      noise(t + i * 0.028, 0.09, { volume: 0.30 - i * 0.04, freq: (900 + Math.random() * 2600) * v, q: 4 });
+    tone(t, 140 * v, 0.18, { type: 'triangle', slideTo: 60, volume: 0.35 });
+  },
+  lose(t, v) {    // ıslak "splat"
+    noise(t, 0.30, { volume: 0.38, filter: 'lowpass', freq: 2600, slideTo: 140 });
+    tone(t, 300 * v, 0.38, { type: 'sawtooth', slideTo: 55, volume: 0.18 });
+  },
+  over(t) {       // oyun sonu: aşağı inen kısa ezgi
+    [72, 67, 63, 60].forEach((note, i) =>
+      tone(t + 0.25 + i * 0.17, pitch(note), i === 3 ? 0.6 : 0.2, { type: 'triangle', volume: 0.22 }));
+  },
+  click(t) { tone(t, 620, 0.07, { slideTo: 900, volume: 0.18 }); },
+  power(t, v) {   // güçlendirme: parlak yükseliş
+    [79, 83, 86, 91].forEach((note, i) => tone(t + i * 0.04, pitch(note) * v, 0.12, { type: 'square', volume: 0.07 }));
+    noise(t, 0.25, { volume: 0.12, freq: 1500, slideTo: 7000, q: 2 });
+  },
+  boss(t, v) {    // boss'a vuruş: derin gümbürtü
+    tone(t, 90 * v, 0.45, { type: 'sawtooth', slideTo: 40, volume: 0.3 });
+    noise(t, 0.35, { volume: 0.35, filter: 'lowpass', freq: 1800, slideTo: 120 });
+    tone(t + 0.05, 220 * v, 0.2, { type: 'triangle', slideTo: 110, volume: 0.25 });
+  },
+  rage(t, v) {    // öfke: kabaran güç
+    tone(t, 110 * v, 0.55, { type: 'sawtooth', slideTo: 440, volume: 0.22 });
+    tone(t, 165 * v, 0.55, { type: 'square', slideTo: 660, volume: 0.08 });
+    noise(t, 0.5, { volume: 0.2, freq: 400, slideTo: 5000, q: 2 });
+    [72, 79, 84, 91].forEach((note, i) =>   // parlak yükselen arpej
+      tone(t + 0.3 + i * 0.07, pitch(note), 0.25, { type: 'square', volume: 0.07 }));
+  },
+  win(t) {        // bitiş: yükselen neşeli ezgi
+    [72, 76, 79, 84, 88].forEach((note, i) =>
+      tone(t + i * 0.09, pitch(note), i === 4 ? 0.5 : 0.16, { type: 'triangle', volume: 0.24 }));
+    noise(t + 0.36, 0.4, { volume: 0.1, filter: 'highpass', freq: 5000 });
+  },
+};
+
+function playSound(name, extra) {
+  if (!score.sound || !audio || audio.state !== 'running' || !SOUNDS[name]) return;
+  SOUNDS[name](audio.currentTime + 0.005, 0.96 + Math.random() * 0.08, extra);
+}
+
+// ---------------------------------------------------------------- Engel sesleri
+function buildHums() {
+  const make = () => {
+    const out = audio.createGain();
+    out.gain.value = 0;
+    out.connect(sfxBus);
+    return out;
+  };
+  const osc = (type, freq, target) => {
+    const o = audio.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    o.connect(target);
+    o.start();
+    return o;
+  };
+  const lfo = (rate, depth, param) => {
+    const amount = audio.createGain();
+    amount.gain.value = depth;
+    amount.connect(param);
+    osc('sine', rate, amount);
+  };
+
+  // Lazer: cızırtılı elektrik
+  hums.LASER = make();
+  const buzz = audio.createBiquadFilter();
+  buzz.type = 'bandpass';
+  buzz.frequency.value = 1100;
+  buzz.Q.value = 2;
+  buzz.connect(hums.LASER);
+  osc('sawtooth', 110, buzz);
+  osc('sawtooth', 113.5, buzz);
+
+  // Mıknatıs: nabız gibi atan derin uğultu
+  hums.MAGNET = make();
+  const throb = audio.createGain();
+  throb.gain.value = 0.6;
+  throb.connect(hums.MAGNET);
+  lfo(6, 0.4, throb.gain);
+  osc('triangle', 150, throb);
+
+  // Girdap: dönen su hışırtısı
+  hums.VORTEX = make();
+  const swirl = audio.createBiquadFilter();
+  swirl.type = 'bandpass';
+  swirl.frequency.value = 520;
+  swirl.Q.value = 4;
+  swirl.connect(hums.VORTEX);
+  lfo(2.4, 300, swirl.frequency);
+  const water = audio.createBufferSource();
+  water.buffer = noiseBuffer;
+  water.loop = true;
+  water.connect(swirl);
+  water.start();
+}
+
+const HUM_VOLUME = { LASER: 0.04, MAGNET: 0.07, VORTEX: 0.18 };
+
+// Engel damlaya yaklaştıkça sesi yükselir.
+function humLevel(kind) {
+  if (!score.sound || game.paused || game.phase !== 'PLAYING') return 0;
+  let level = 0;
+  for (const obstacle of spawner.obstacles) {
+    if (obstacle.kind !== kind) continue;
+    for (const drop of game.drops)
+      level = Math.max(level, 1 - Math.abs(drop.y - obstacle.y) / 650);
+  }
+  return level;
+}
+
+// ---------------------------------------------------------------- Müzik
+// Her dünyanın kendi parçası var; ezgiler tohumla bir kez bestelenir, hep aynı çalar.
+// Oyuna tepki verir: öfkede coşar, kombo yükselince parıldar, güç azalınca boğuklaşır.
+const pitch = note => 440 * 2 ** ((note - 69) / 12);   // MIDI notası -> Hz
+const SCALES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10] };
+// key: anahtar notası; chords: 8 ölçünün akor dereceleri; drums: ritim; lead: ezgi sesi.
+const THEMES = {
+  menu:  { key: 53, scale: 'major',  bpm: 84,  chords: [0, 5, 3, 4, 0, 5, 1, 4], drums: 'soft',  lead: 'bell' },
+  blood: { key: 48, scale: 'major',  bpm: 112, chords: [0, 4, 5, 3, 0, 4, 3, 4], drums: 'pop',   lead: 'pluck' },
+  belly: { key: 50, scale: 'dorian', bpm: 102, chords: [0, 3, 0, 6, 0, 3, 4, 6], drums: 'funk',  lead: 'square', swing: 0.14 },
+  lung:  { key: 51, scale: 'major',  bpm: 96,  chords: [0, 3, 5, 4, 0, 3, 1, 4], drums: 'half',  lead: 'bell' },
+  gut:   { key: 45, scale: 'minor',  bpm: 108, chords: [0, 5, 2, 6, 0, 5, 3, 4], drums: 'pop',   lead: 'pluck' },
+  brain: { key: 54, scale: 'minor',  bpm: 118, chords: [0, 5, 3, 4, 0, 5, 6, 4], drums: 'drive', lead: 'square' },
+  boss:  { key: 45, scale: 'minor',  bpm: 126, chords: [0, 0, 5, 6, 0, 0, 3, 4], drums: 'drive', lead: 'saw' },
+};
+const WORLD_THEMES = ['blood', 'belly', 'lung', 'gut', 'brain'];
+// Ezgi ritimleri: ölçüdeki onaltılık konumları.
+const RHYTHMS = [[0, 3, 6, 8, 10, 12], [0, 2, 4, 8, 11, 14], [0, 4, 6, 10, 12], [0, 3, 6, 10, 12, 14],
+                 [2, 4, 6, 8, 12], [0, 6, 8, 10, 14], [0, 2, 3, 6, 8, 12], [0, 4, 7, 8, 12, 14]];
+const music = { step: 0, next: 0, theme: null };   // step: parçadaki onaltılık sayacı
+let M = null;   // müzik düğümleri
+
+const hashText = text => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+
+// Derece -> MIDI. 7 derece bir oktav.
+function degree(theme, d) {
+  const scale = SCALES[theme.scale];
+  return theme.key + 12 * Math.floor(d / 7) + scale[((d % 7) + 7) % 7];
+}
+
+// İki ezgi besteler (A ve B bölümü): vuruşlarda akor notası, aralarda adım adım geçiş,
+// cümle sonlarında akorun köküne iniş.
+function compose(name) {
+  const theme = THEMES[name], rng = seeded(hashText(name));
+  theme.melodies = [[7, 12, 0], [9, 15, 0.35]].map(([low, high, busy]) => {
+    let prev = low + 2;
+    return Array.from({ length: 8 }, (_, bar) => {
+      const chord = theme.chords[bar], tones = [];
+      for (let octave = -1; octave <= 2; octave++)
+        for (const k of [0, 2, 4]) {
+          const d = chord + k + 7 * octave;
+          if (d >= low && d <= high) tones.push(d);
+        }
+      const ending = bar === 3 || bar === 7;
+      let rhythm = RHYTHMS[Math.floor(rng() * RHYTHMS.length)];
+      if (rng() < busy) rhythm = [...new Set([...rhythm, ...RHYTHMS[Math.floor(rng() * RHYTHMS.length)]])].sort((a, b) => a - b);
+      if (ending) rhythm = bar === 7 ? [0, 4, 8] : [0, 3, 6, 8];
+      return rhythm.map((at, i) => {
+        let d;
+        const finalNote = ending && i === rhythm.length - 1;
+        if (finalNote) d = tones.filter(t => (t - chord) % 7 === 0).sort((a, b) => Math.abs(a - prev) - Math.abs(b - prev))[0] ?? prev;
+        else if (at % 4 === 0 || !tones.length) {
+          const sorted = tones.slice().sort((a, b) => Math.abs(a - prev) - Math.abs(b - prev));
+          d = sorted[sorted[0] === prev && sorted.length > 1 && rng() < 0.6 ? 1 : 0];
+        } else d = clamp(prev + (rng() < 0.5 ? 1 : -1) * (rng() < 0.8 ? 1 : 2), low, high);
+        prev = d;
+        const until = rhythm[i + 1] ?? 16;
+        return [at, d, finalNote ? (bar === 7 ? 8 : 6) : Math.min(until - at, 4)];
+      });
+    });
+  });
+}
+
+function buildMusic(master) {
+  M = {};
+  M.filter = audio.createBiquadFilter();   // güç azalınca boğuklaştırır
+  M.filter.type = 'lowpass';
+  M.filter.frequency.value = 12000;
+  M.filter.Q.value = 0.7;
+  musicBus.connect(M.filter).connect(master);
+  M.duck = audio.createGain();             // davul vurunca diğerleri hafifçe çekilir
+  M.duck.connect(musicBus);
+  M.drums = audio.createGain();
+  M.drums.connect(musicBus);
+
+  // Yankı: iki geri beslemeli kısa gecikme, yumuşak bir oda sesi verir (evrişimden çok ucuz).
+  M.verb = audio.createGain();
+  M.verb.gain.value = 0.45;
+  const verbOut = audio.createGain(), damp = audio.createBiquadFilter();
+  verbOut.gain.value = 0.32;
+  damp.type = 'lowpass';
+  damp.frequency.value = 2800;
+  M.verb.connect(damp);
+  for (const [seconds, loop] of [[0.043, 0.62], [0.067, 0.58]]) {
+    const delay = audio.createDelay(0.2), back = audio.createGain();
+    delay.delayTime.value = seconds;
+    back.gain.value = loop;
+    damp.connect(delay).connect(back).connect(delay);
+    delay.connect(verbOut);
+  }
+  verbOut.connect(musicBus);
+
+  // Davul gürültüleri bir kez süzülür; her vuruşta süzgeç açılmaz.
+  const make = shape => {
+    const buffer = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.4), audio.sampleRate);
+    const data = buffer.getChannelData(0);
+    let a = 0, b = 0;
+    for (let i = 0; i < data.length; i++) {
+      const white = Math.random() * 2 - 1;
+      if (shape === 'hat') { data[i] = white - a; a = white; }               // yüksek geçiren
+      else { a += 0.35 * (white - a); data[i] = (a - b) * 1.6; b = a; }       // bant geçiren
+    }
+    return buffer;
+  };
+  M.hatNoise = make('hat');
+  M.snareNoise = make('snare');
+
+  // Eko: ezgiyi noktalı sekizlik arkadan tekrarlar
+  M.echo = audio.createGain();
+  M.delay = audio.createDelay(1.5);
+  const feedback = audio.createGain(), dark = audio.createBiquadFilter(), echoOut = audio.createGain();
+  feedback.gain.value = 0.34;
+  dark.type = 'lowpass';
+  dark.frequency.value = 2600;
+  echoOut.gain.value = 0.16;
+  M.echo.connect(M.delay).connect(dark).connect(feedback).connect(M.delay);
+  dark.connect(echoOut).connect(musicBus);
+
+  for (const name in THEMES) if (!THEMES[name].melodies) compose(name);
+}
+
+// Genel ses: dalga karışımı + isteğe bağlı süzgeç zarfı + yankı/eko gönderimi.
+function voice(t, freq, length, { waves = [['triangle', 0, 1]], volume = 0.2, attack = 0.005, release = 0.12,
+                                  cutoff = 0, peak = 0, out = M.duck, verb = 0, echo = 0 } = {}) {
+  const env = audio.createGain();
+  let input = env;
+  if (cutoff) {
+    const filter = audio.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = 2;
+    filter.frequency.setValueAtTime(peak || cutoff, t);
+    filter.frequency.exponentialRampToValueAtTime(cutoff, t + Math.max(0.06, Math.min(length, 0.35)));
+    filter.connect(env);
+    input = filter;
+  }
+  const end = t + length + release;
+  for (const [type, detune, mix] of waves) {
+    const osc = audio.createOscillator(), level = audio.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    osc.detune.value = detune;
+    level.gain.value = mix;
+    osc.connect(level).connect(input);
+    osc.start(t);
+    osc.stop(end + 0.05);
+  }
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.linearRampToValueAtTime(volume, t + attack);
+  env.gain.setValueAtTime(volume, t + Math.max(attack, length));
+  env.gain.exponentialRampToValueAtTime(0.0001, end);
+  env.connect(out);
+  if (verb) env.connect(M.verb);
+  if (echo) env.connect(M.echo);
+}
+
+// ---------------- Davullar
+// Hazır süzülmüş gürültüden kısa vuruş.
+function hiss(buffer, t, length, volume) {
+  const source = audio.createBufferSource(), gain = audio.createGain();
+  source.buffer = buffer;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+  source.connect(gain).connect(M.drums);
+  source.start(t, 0, length + 0.02);
+}
+
+function kick(t, power = 1) {
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.frequency.setValueAtTime(155, t);
+  osc.frequency.exponentialRampToValueAtTime(46, t + 0.13);
+  gain.gain.setValueAtTime(0.95 * power, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
+  osc.connect(gain).connect(M.drums);
+  osc.start(t);
+  osc.stop(t + 0.42);
+  tone(t, 320, 0.06, { type: 'triangle', slideTo: 110, volume: 0.25 * power, bus: M.drums });   // telefonda duyulsun
+  M.duck.gain.setValueAtTime(0.55, t);
+  M.duck.gain.linearRampToValueAtTime(1, t + 0.18);
+}
+const snare = (t, v = 1) => {
+  hiss(M.snareNoise, t, 0.19, 0.5 * v);
+  tone(t, 200, 0.09, { type: 'triangle', slideTo: 150, volume: 0.2 * v, bus: M.drums });
+};
+const hat = (t, v = 1, open = false) => hiss(M.hatNoise, t, open ? 0.2 : 0.035, 0.07 * v);
+const crash = t => noise(t, 1.3, { volume: 0.13, filter: 'highpass', freq: 5200, bus: M.drums });
+
+const DRUMS = {   // [kick, snare, hat, open hat] konumları (16'lık)
+  soft:  { kick: [0], snare: [], hat: [4, 12], open: [] },
+  pop:   { kick: [0, 7, 8, 10], snare: [4, 12], hat: [0, 2, 4, 6, 8, 10, 12], open: [14] },
+  funk:  { kick: [0, 3, 10], snare: [4, 12], ghost: [7, 15], hat: [...Array(16).keys()], open: [] },
+  half:  { kick: [0, 10], snare: [8], hat: [0, 2, 4, 6, 8, 10, 12, 14], open: [6] },
+  drive: { kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14], open: [], shaker: true },
+};
+
+function drums(style, at, t) {
+  const kit = DRUMS[style];
+  if (kit.kick.includes(at)) kick(t, style === 'soft' ? 0.45 : 1);
+  if (kit.snare.includes(at)) snare(t);
+  if (kit.ghost && kit.ghost.includes(at)) snare(t, 0.3);
+  if (kit.hat.includes(at)) hat(t, style === 'funk' ? (at % 4 === 2 ? 1 : 0.45) : style === 'soft' ? 0.6 : 0.8);
+  if (kit.open.includes(at)) hat(t, 0.9, true);
+  if (kit.shaker && at % 2 === 1) hat(t, 0.35);
+}
+
+// ---------------- Bas: her ritmin kendi deseni; 'o' oktav, 'f' beşli
+const BASS = {
+  soft:  { 0: '' },
+  pop:   { 0: '', 3: '', 6: 'o', 8: '', 11: 'f', 14: 'o' },
+  funk:  { 0: '', 3: 'o', 6: '', 7: 'o', 10: '', 12: 'f', 14: 'o' },
+  half:  { 0: '', 10: '', 12: 'f' },
+  drive: { 0: '', 2: 'o', 4: '', 6: 'o', 8: '', 10: 'o', 12: '', 14: 'f' },
+};
+
+function bass(style, at, t, theme, chord, sixteenth) {
+  const kind = BASS[style][at];
+  if (kind === undefined) return;
+  const d = chord + (kind === 'f' ? 4 : 0), soft = style === 'soft';
+  const note = degree(theme, d) - (soft ? 12 : 0) + (kind === 'o' ? 12 : 0);
+  voice(t, pitch(note), soft ? sixteenth * 15 : sixteenth * 1.6, {
+    waves: [['sawtooth', 0, 1]], volume: soft ? 0.18 : 0.34,
+    cutoff: soft ? 500 : 650, peak: soft ? 700 : 2400, release: 0.06, attack: soft ? 0.2 : 0.005 });
+}
+
+// Pad: akorun dört notası tek süzgeç ve tek zarftan geçer.
+function pad(t, theme, chord, sixteenth, volume) {
+  const length = sixteenth * 15, attack = sixteenth * 4, end = t + length + 0.5;
+  const filter = audio.createBiquadFilter(), env = audio.createGain();
+  filter.type = 'lowpass';
+  filter.frequency.value = 1300;
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.linearRampToValueAtTime(volume, t + attack);
+  env.gain.setValueAtTime(volume, t + length);
+  env.gain.exponentialRampToValueAtTime(0.0001, end);
+  filter.connect(env);
+  env.connect(M.duck);
+  env.connect(M.verb);
+  [0, 2, 4, 6].forEach((k, i) => {
+    const osc = audio.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = pitch(degree(theme, chord + k) + 12);
+    osc.detune.value = [-7, 6, -4, 8][i];
+    osc.connect(filter);
+    osc.start(t);
+    osc.stop(end + 0.05);
+  });
+}
+
+const LEADS = {
+  pluck:  { waves: [['triangle', 0, 1], ['square', 7, 0.25]], cutoff: 1800, peak: 5200, release: 0.15, volume: 0.17 },
+  bell:   { waves: [['sine', 0, 1], ['sine', 1200, 0.3]], release: 0.45, volume: 0.17 },
+  square: { waves: [['square', -6, 0.5], ['square', 6, 0.5]], cutoff: 1500, peak: 4200, release: 0.12, volume: 0.1 },
+  saw:    { waves: [['sawtooth', -8, 0.5], ['sawtooth', 8, 0.5]], cutoff: 2000, peak: 6000, release: 0.12, volume: 0.1 },
+};
+
+function wantedTheme() {
+  if (game.phase !== 'PLAYING') return 'menu';
+  if (game.level && game.level.boss && spawner.bosses > 0 && game.bossHits < BOSS_HITS) return 'boss';
+  if (game.mode === 'LEVEL') return WORLD_THEMES[Math.floor(game.levelIndex / LEVELS_PER_WORLD)];
+  if (game.mode === 'DAILY') return WORLD_THEMES[Number(dayKey(0).replace(/-/g, '')) % WORLD_THEMES.length];
+  if (game.mode === 'TUTORIAL') return 'blood';
+  return WORLD_THEMES[Math.floor(game.rows / 12) % WORLD_THEMES.length];   // sonsuzda sırayla
+}
+
+// Hız arttıkça ve öfkede tempo biraz artar.
+function tempo() {
+  const theme = THEMES[music.theme || 'menu'];
+  if (game.phase !== 'PLAYING') return theme.bpm;
+  const speed = clamp((rowSpeed() - START_SPEED) / (MAX_ROW_SPEED - START_SPEED), 0, 1);
+  return theme.bpm + 10 * speed + (game.rageTime > 0 ? 8 : 0);
+}
+
+function playStep(time, sixteenth) {
+  if (music.step % 16 === 0) {   // parça yalnızca ölçü başında değişir
+    const wanted = wantedTheme();
+    if (wanted !== music.theme) {
+      music.theme = wanted;
+      music.step = 0;
+      M.delay.delayTime.setValueAtTime(sixteenth * 3, time);
+    }
+  }
+  const theme = THEMES[music.theme], at = music.step % 16, bar = Math.floor(music.step / 16);
+  const section = Math.floor(bar / 8) % 2, barInLoop = bar % 8, chord = theme.chords[barInLoop];
+  const playing = game.phase === 'PLAYING', rage = playing && game.rageTime > 0;
+  const style = rage ? 'drive' : theme.drums;
+  const t = time + (theme.swing && at % 2 ? theme.swing * sixteenth * 2 : 0);
+
+  drums(style, at, t);
+  bass(style, at, t, theme, chord, sixteenth);
+  if (at === 0) pad(t, theme, chord, sixteenth, style === 'soft' ? 0.09 : section ? 0.07 : 0.06);
+  if (at === 0 && barInLoop === 0 && section === 1 && style !== 'soft') crash(t);
+
+  // Ezgi: oyun başında iki sıra boyunca yalnızca ritim
+  if (!playing || game.rows >= 2 || music.theme === 'boss') {
+    const lead = LEADS[theme.lead];
+    for (const [when, d, length] of theme.melodies[section][barInLoop])
+      if (when === at)
+        voice(t, pitch(degree(theme, d) + 12), length * sixteenth * 0.92,
+              { ...lead, volume: lead.volume * (playing ? 1 : 0.8), verb: 0.35, echo: 0.3 });
+  }
+  // Parıltı: kombo x3'te ve öfkede chord notalarında yukarı arpej
+  if (playing && (rage || game.combo >= 3) && at % 2 === 0) {
+    const steps = [0, 2, 4, 7, 9, 11, 14, 11];
+    voice(t, pitch(degree(theme, chord + steps[(at / 2) % 8]) + 24), sixteenth * 0.9,
+          { ...LEADS.bell, volume: rage ? 0.07 : 0.05, release: 0.2, verb: 0.4, echo: 0.2 });
+  }
+}
+
+function musicVolume() {
+  if (!score.music || game.paused || game.phase === 'GAME_OVER') return 0;
+  return game.phase === 'PLAYING' ? 0.5 : 0.55;
+}
+
+// Notalar biraz önceden planlanır ki kare takılsa da ritim bozulmasın.
+function scheduleMusic(until) {
+  while (music.next < until) {
+    const sixteenth = 60 / tempo() / 4;
+    playStep(music.next, sixteenth);
+    music.step++;
+    music.next += sixteenth;
+  }
+}
+
+function audioTick() {
+  if (!audio || audio.state !== 'running') return;
+  const now = audio.currentTime, level = musicVolume();
+  musicBus.gain.setTargetAtTime(level, now, 0.08);
+  // Güç azalınca müzik boğuklaşır: tehlike kulaktan da hissedilsin.
+  const drop = game.drops[0];
+  const weak = game.phase === 'PLAYING' && game.rageTime <= 0 && drop && !canAfford(drop, HIT_COST);
+  M.filter.frequency.setTargetAtTime(weak ? 1100 : 12000, now, 0.25);
+  for (const kind in hums) hums[kind].gain.setTargetAtTime(humLevel(kind) * HUM_VOLUME[kind], now, 0.1);
+  if (!level) { music.next = 0; return; }
+  if (music.next < now) music.next = now + 0.05;
+  scheduleMusic(now + 0.15);
+}
+
+// ---------------------------------------------------------------- Efektler
+let particles = [];
+let rings = [];
+let popups = [];
+let dots = [];   // hız izi ve çarpma lekeleri
+let shards = []; // parçalanan virüslerin parçaları
+
+const shake = strength => { game.shake = Math.max(game.shake, strength); };
+const random = (from, to) => from + Math.random() * (to - from);
+
+function trail(drop) {
+  const r = drop.radius();
+  dots.push({ x: drop.x + random(-0.4, 0.4) * r, y: drop.y + random(0.2, 0.7) * r,
+              size: r * random(0.12, 0.24), color: drop.color.slice(), age: 0, life: 0.28 });
+}
+
+// Virüs parçaları: damlanın vurduğu yönden uzağa saçılır.
+function shatter(x, y, r, drop, color = '#a463c9') {
+  const away = Math.atan2(y - drop.y, x - drop.x);
+  for (let i = 0; i < 6; i++) {
+    const angle = away + random(-1.5, 1.5), speed = random(220, 620);
+    shards.push({ x: x + random(-14, 14), y: y + random(-14, 14), color,
+                  vx: Math.cos(angle) * speed + drop.vx * 0.25, vy: Math.sin(angle) * speed + drop.vy * 0.25,
+                  size: r * random(0.28, 0.55), angle: random(0, 6.28), spin: random(-12, 12), age: 0 });
+  }
+  burst(x, y, [0.64, 0.39, 0.79], 8, 300);
+}
+
+function splash(x, y, color, radius) {
+  for (let i = 0; i < 12; i++) {
+    const angle = random(0, Math.PI * 2), far = radius * random(0.3, 1.8);
+    dots.push({ x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far,
+                size: random(6, 18), color, age: 0, life: 1.2 });
+  }
+}
+
+// Yalnızca görüntü kayar; çarpışmalar etkilenmez.
+function applyShake(dt) {
+  if (!game.paused) game.shake = Math.max(game.shake - SHAKE_DECAY * dt, 0);
+  const s = game.paused ? 0 : game.shake * parseFloat(stage.style.width) / view.w;   // CSS pikseli
+  const move = s > 0 ? `translate(${random(-s, s)}px, ${random(-s, s)}px)` : '';
+  for (const canvas of [backCanvas, glCanvas, frontCanvas]) canvas.style.transform = move;
+}
+
+const addPopup = (text, x, y, color, size = 36) => popups.push({ text, x, y, color, size, age: 0 });
+
+function burst(x, y, color, amount, power) {
+  for (let i = 0; i < amount; i++) {
+    const angle = Math.random() * Math.PI * 2, speed = power * (0.45 + Math.random() * 0.55);
+    particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+                     size: 3 + Math.random() * 6, age: 0, color });
+  }
+}
+
+function updateEffects(dt) {
+  for (const p of shards) { p.age += dt; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.angle += p.spin * dt; }
+  shards = shards.filter(p => p.age < 0.75);
+  for (const dot of dots) { dot.age += dt; dot.y += DOT_SCROLL * dt; }
+  dots = dots.filter(dot => dot.age < dot.life);
+  for (const p of particles) { p.age += dt; p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  particles = particles.filter(p => p.age < 0.5);
+  for (const ring of rings) ring.age += dt;
+  rings = rings.filter(ring => ring.age < 0.42);
+  for (const popup of popups) popup.age += dt;
+  popups = popups.filter(popup => popup.age < 0.8);
+}
+
+// ---------------------------------------------------------------- Çizim: mikroskop dünyası
+const INK = '#3a2150';
+const TAU = Math.PI * 2;
+const FONT = '"Fredoka", "Arial Rounded MT Bold", ui-rounded, "Segoe UI", sans-serif';
+
+function disc(x, y, radius, style, ctx = back) {
+  ctx.fillStyle = style;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, 0, TAU);
+  ctx.fill();
+}
+
+function ring(x, y, radius, style, width, from = 0, to = TAU, ctx = back) {
+  ctx.strokeStyle = style;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.arc(x, y, radius, from, to);
+  ctx.stroke();
+}
+
+function line(ctx, x1, y1, x2, y2, style, width) {
+  ctx.strokeStyle = style;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
+}
+
+// Arka planda süzülen mikroplar: uzak olanlar soluk ve yavaş.
+const specks = Array.from({ length: 24 }, (_, i) => ({
+  x: Math.random(), y: Math.random(), depth: 0.2 + Math.random() * 0.8,
+  kind: i % 3, angle: Math.random() * TAU, spin: (Math.random() - 0.5) * 0.6 }));
+
+function drawSpeck(s, x, y) {
+  const alpha = 0.10 + s.depth * 0.14, size = 14 + s.depth * 30;
+  back.save();
+  back.translate(x, y);
+  back.rotate(s.angle);
+  if (s.kind === 0) {          // hücre
+    disc(0, 0, size * 1.3, `rgba(255,255,255,${alpha * 2.2})`);
+    ring(0, 0, size * 1.3, `rgba(62,150,130,${alpha * 1.3})`, 3);
+    disc(size * 0.3, -size * 0.2, size * 0.4, `rgba(62,150,130,${alpha})`);
+  } else if (s.kind === 1) {   // çubuk bakteri
+    back.lineCap = 'round';
+    line(back, -size, 0, size, 0, `rgba(70,140,170,${alpha * 1.2})`, size * 0.75);
+    line(back, -size * 0.6, -size * 0.08, size * 0.4, -size * 0.08, `rgba(255,255,255,${alpha * 2})`, size * 0.16);
+  } else {                     // kabarcık
+    ring(0, 0, size * 0.55, `rgba(62,150,130,${alpha * 1.5})`, 2.5);
+    disc(-size * 0.18, -size * 0.2, size * 0.12, `rgba(255,255,255,${alpha * 3})`);
+  }
+  back.restore();
+}
+
+// Su degradesi her karede yeniden hesaplanmasın: renk değişince bir kez çizilir.
+let backdrop = null, backdropKey = '';
+
+function waterBackdrop() {
+  let palette = game.palette || DEFAULT_PALETTE;     // her dünyanın kendi rengi
+  if (game.level) {                                   // temizledikçe iyileşir (20 adımda)
+    const health = Math.round(clamp(cleanRatio() / CLEAN_STARS[2], 0, 1) * 20) / 20;
+    palette = palette.map((color, i) => mixHex(SICK_PALETTE[i], color, health));
+  }
+  const key = palette.join() + backCanvas.width + 'x' + backCanvas.height;
+  if (backdrop && key === backdropKey) return backdrop;
+  backdrop = backdrop || document.createElement('canvas');
+  backdrop.width = backCanvas.width;
+  backdrop.height = backCanvas.height;
+  const ctx = backdrop.getContext('2d');
+  ctx.setTransform(view.scale, 0, 0, view.scale, 0, 0);
+  const water = ctx.createRadialGradient(view.w / 2, view.h * 0.45, 80, view.w / 2, view.h * 0.5, view.h * 0.66);
+  water.addColorStop(0, palette[0]);
+  water.addColorStop(0.65, palette[1]);
+  water.addColorStop(1, palette[2]);
+  ctx.fillStyle = water;
+  ctx.fillRect(0, 0, view.w, view.h);
+  backdropKey = key;
+  return backdrop;
+}
+
+function drawBackground(dt) {
+  back.setTransform(1, 0, 0, 1, 0, 0);
+  back.drawImage(waterBackdrop(), 0, 0);
+  back.setTransform(view.scale, 0, 0, view.scale, 0, 0);
+  const scroll = game.paused ? 0 : game.phase === 'PLAYING' ? rowSpeed() : game.phase === 'MENU' ? MENU_SPEED : 40;
+  for (const s of specks) {
+    s.y = (s.y + scroll * s.depth * 0.6 * dt / (view.h + 200)) % 1;
+    if (!game.paused) s.angle += s.spin * dt;
+    drawSpeck(s, s.x * view.w, s.y * (view.h + 200) - 100);
+  }
+  drawObstacles();
+}
+
+// Tek virüs: gövde yarıçapı r, dikenler r + SPIKE'a kadar uzanır.
+function virus(x, y, r, turn, body = '#7a3fa0') {
+  back.lineCap = 'round';
+  for (let i = 0; i < 8; i++) {
+    const a = turn + i * TAU / 8, ex = x + Math.cos(a) * (r + SPIKE - 3), ey = y + Math.sin(a) * (r + SPIKE - 3);
+    line(back, x + Math.cos(a) * r * 0.7, y + Math.sin(a) * r * 0.7, ex, ey, INK, 6);
+    disc(ex, ey, 5, INK);
+  }
+  disc(x, y, r, body);
+  ring(x, y, r - 2, INK, 4);
+  disc(x - r * 0.3, y - r * 0.34, r * 0.2, 'rgba(255,255,255,0.35)');
+}
+
+// Kızgın surat: tehlikeli olduğu bir bakışta anlaşılsın.
+function angryFace(x, y, size) {
+  for (const side of [-1, 1]) {
+    disc(x + side * size * 0.34, y - size * 0.02, size * 0.22, '#fff');
+    disc(x + side * size * 0.30, y + size * 0.03, size * 0.11, INK);
+    line(back, x + side * size * 0.62, y - size * 0.40, x + side * size * 0.10, y - size * 0.18, INK, size * 0.14);
+  }
+  ring(x, y + size * 0.62, size * 0.26, INK, size * 0.12, Math.PI * 1.15, Math.PI * 1.85);
+}
+
+// Virüsün götüreceği kütle. Kalkan açıkken parçalamak bedava.
+const smashCost = () => game.powers.SHIELD > 0 || game.rageTime > 0 ? '0' : '-' + SMASH_COST;
+
+function virusCost(x, y) {
+  back.textAlign = 'center';
+  back.textBaseline = 'middle';
+  back.font = `700 30px ${FONT}`;
+  back.lineJoin = 'round';
+  back.lineWidth = 7;
+  back.strokeStyle = INK;
+  back.strokeText(smashCost(), x, y + 2);
+  back.fillStyle = '#fff';
+  back.fillText(smashCost(), x, y + 2);
+  back.textBaseline = 'alphabetic';
+}
+
+// Parçalanmayan tehlike: çarpınca giden kütle, kırmızı rozette.
+function hazardCost(x, y) {
+  if (game.rageTime > 0) return;   // öfkedeyken zarar yok
+  back.fillStyle = '#e5293f';
+  back.strokeStyle = '#fff';
+  back.lineWidth = 4;
+  back.beginPath();
+  back.roundRect(x - 40, y - 21, 80, 42, 21);
+  back.fill();
+  back.stroke();
+  back.textAlign = 'center';
+  back.textBaseline = 'middle';
+  back.font = `700 30px ${FONT}`;
+  back.fillStyle = '#fff';
+  back.fillText('-' + HIT_COST, x, y + 2);
+  back.textBaseline = 'alphabetic';
+}
+
+// Bir x aralığının ekranda görünen kısmının ortası.
+const visibleMiddle = (from, to) => (Math.max(from, 0) + Math.min(to, view.w)) / 2;
+
+// Yumuşak koloni: her dilim ayrı bir virüs; parçalanan dilim kaybolur.
+function softColony(obstacle, r = WALL / 2) {
+  const y = obstacle.y, time = obstacle.time;
+  obstacle.solids.forEach(([from, to, id]) => {
+    const x = (from + to) / 2, odd = id % 2;
+    back.fillStyle = '#7c3f9e';
+    back.fillRect(from - 1, y - r * 0.55, to - from + 2, r * 1.1);
+    virus(x, y, r - 2, id * 0.7 + time * (odd ? 0.9 : -0.9), odd ? '#b274d6' : '#9c58c4');
+  });
+  // Yazılar en son: komşu virüsün gövdesi ve dikenleri üstünü örtmesin.
+  for (const [from, to] of obstacle.solids) {
+    const x = (from + to) / 2;
+    if (x > 8 && x < view.w - 8) virusCost(clamp(x, 24, view.w - 24), y);
+  }
+}
+
+// Zırhlı koloni: çelik gövde, kırmızı diken. Parçalanmaz.
+function armorColony(from, to, y, time) {
+  const left = Math.max(from, -30), right = Math.min(to, view.w + 30), width = right - left, r = WALL / 2;
+  const count = Math.max(1, Math.round((width - r * 2) / 52) + 1);
+  const step = count > 1 ? (width - r * 2) / (count - 1) : 0;
+  back.fillStyle = '#2f3447';
+  back.fillRect(left + r * 0.6, y - r * 0.8, Math.max(0, width - r * 1.2), r * 1.6);
+  for (let i = 0; i < count; i++) {
+    const x = count > 1 ? left + r + step * i : left + width / 2;
+    back.lineCap = 'round';
+    for (let k = 0; k < 8; k++) {
+      const a = time * (i % 2 ? 0.6 : -0.6) + k * TAU / 8;
+      line(back, x, y, x + Math.cos(a) * (r + SPIKE - 4), y + Math.sin(a) * (r + SPIKE - 4), INK, 9);
+      disc(x + Math.cos(a) * (r + SPIKE - 4), y + Math.sin(a) * (r + SPIKE - 4), 6, '#ff4d5c');
+    }
+    disc(x, y, r - 1, '#5d6580');
+    ring(x, y, r - 3, INK, 6);
+    ring(x, y, r - 10, '#9aa3bd', 4, Math.PI * 1.05, Math.PI * 1.7);
+    for (const [dx, dy] of [[-10, 8], [10, 8], [0, -11]]) disc(x + dx, y + dy, 3.5, '#d6dbe8');
+    if (i % 3 === 1) angryFace(x, y, r * 0.85);
+  }
+}
+
+// Kapı kenarları: yeşil sağlıklı zar.
+function gatePost(x, y, half) {
+  back.lineCap = 'round';
+  line(back, x, y - half, x, y + half, INK, 14);
+  line(back, x, y - half, x, y + half, '#38d68a', 7);
+}
+
+// UV ışını: iki lambanın arasındaki açıklık güvenli.
+function drawLaser(obstacle) {
+  const y = obstacle.y;
+  for (const [from, to] of obstacle.solids) {
+    back.lineCap = 'butt';
+    line(back, from, y, to, y, 'rgba(150,70,255,0.22)', LASER_BEAM + 22);
+    line(back, from, y, to, y, '#8a45f0', LASER_BEAM);
+    back.setLineDash([22, 12]);
+    back.lineDashOffset = -obstacle.time * 120;
+    line(back, from, y, to, y, '#e9d9ff', 6);
+    back.setLineDash([]);
+  }
+  for (const side of [-1, 1]) {
+    const x = obstacle.safe[0] + side * LASER_GAP / 2;
+    disc(x, y, 24, INK);
+    disc(x, y, 17, '#c79bff');
+    disc(x, y, 7 + 2 * Math.sin(obstacle.time * 12), '#fff');
+  }
+}
+
+// Dar tünel: kıpırdayan tüycüklü doku.
+function drawTunnel(obstacle) {
+  const top = obstacle.y - TUNNEL_LENGTH / 2;
+  back.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const edge = obstacle.safe[0] + side * TUNNEL_WIDTH / 2;
+    for (let y = top + 8; y < top + TUNNEL_LENGTH; y += 18) {
+      const sway = Math.sin(obstacle.time * 6 + y * 0.09) * 7;
+      line(back, edge + side * 5, y, edge - side * (SPIKE - 2), y + sway, INK, 6);
+    }
+    const x = side < 0 ? -40 : edge, width = side < 0 ? edge + 40 : view.w + 40 - edge;
+    back.fillStyle = '#c2557f';
+    back.strokeStyle = INK;
+    back.lineWidth = 6;
+    back.beginPath();
+    back.roundRect(x, top, width, TUNNEL_LENGTH, 26);
+    back.fill();
+    back.stroke();
+    // doku hücreleri
+    back.save();
+    back.clip();
+    for (let row = 0; row * 70 < TUNNEL_LENGTH; row++)
+      for (let col = 0; col * 90 < width + 90; col++) {
+        const cx = edge + side * (52 + col * 90 + (row % 2) * 30), cy = top + 40 + row * 70;
+        disc(cx, cy, 30, '#d46d95');
+        disc(cx + 6, cy - 4, 10, '#a83d68');
+      }
+    back.restore();
+  }
+}
+
+// Mıknatıs: damlayı kendine çeken yapışkan mikrop.
+function drawMagnetField(obstacle) {
+  back.setLineDash([16, 18]);
+  for (let i = 0; i < 3; i++) {
+    const t = (obstacle.time * 0.7 + i / 3) % 1;
+    ring(obstacle.magnet, obstacle.y, MAGNET_REACH * (1 - t), `rgba(36,110,200,${0.55 * t})`, 5);
+  }
+  back.setLineDash([]);
+}
+
+function drawMagnet(obstacle) {
+  const x = obstacle.magnet, y = obstacle.y;
+  for (let i = 0; i < 7; i++) {
+    const a = i * TAU / 7 + Math.sin(obstacle.time * 3 + i) * 0.25;
+    line(back, x, y, x + Math.cos(a) * 52, y + Math.sin(a) * 52, INK, 14);
+    line(back, x, y, x + Math.cos(a) * 52, y + Math.sin(a) * 52, '#3f8ee8', 7);
+  }
+  disc(x, y, 36, '#3f8ee8');
+  ring(x, y, 34, INK, 5);
+  disc(x, y - 4, 17, '#fff');
+  disc(x, y - 2, 8, INK);
+  ring(x, y + 18, 8, INK, 4, 0.15, Math.PI - 0.15);
+}
+
+// Girdap: dönen kolları olan, ortası ağız olan yutucu.
+function drawVortex(obstacle) {
+  const x = obstacle.core, y = obstacle.y, spin = obstacle.spin, turn = obstacle.time * 2.4 * spin;
+  disc(x, y, VORTEX_REACH, 'rgba(210,60,120,0.07)');
+  back.lineCap = 'round';
+  for (let i = 0; i < 5; i++) {
+    const start = turn + i * TAU / 5;
+    for (let part = 0; part < 9; part++) {
+      const at = k => {
+        const r = VORTEX_CORE + k * 17, a = start - spin * k * 0.23;
+        return [x + Math.cos(a) * r, y + Math.sin(a) * r];
+      };
+      line(back, ...at(part), ...at(part + 1), `rgba(196,50,110,${0.75 - part * 0.07})`, 15 - part * 1.3);
+    }
+  }
+  disc(x, y, VORTEX_CORE, '#7d1646');
+  disc(x, y, VORTEX_CORE * 0.62, '#2c0a1d');
+  back.fillStyle = '#fff';
+  back.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -turn * 0.5 + i * TAU / 10;
+    const point = (angle, r) => [x + Math.cos(angle) * r, y + Math.sin(angle) * r];
+    back.moveTo(...point(a - 0.17, VORTEX_CORE - 4));
+    back.lineTo(...point(a, VORTEX_CORE * 0.55));
+    back.lineTo(...point(a + 0.17, VORTEX_CORE - 4));
+  }
+  back.fill();
+  ring(x, y, VORTEX_CORE - 2, INK, 6);
+}
+
+// Kırılabilir bölüm: çatlak, kireçli kabuk.
+function drawShell(obstacle) {
+  const [from, to] = obstacle.panel, width = to - from, top = obstacle.y - WALL / 2;
+  back.fillStyle = '#f6dfae';
+  back.strokeStyle = INK;
+  back.lineWidth = 5;
+  back.beginPath();
+  back.roundRect(from + 2, top + 3, width - 4, WALL - 6, 20);
+  back.fill();
+  back.stroke();
+  back.lineJoin = 'round';
+  back.lineWidth = 4;
+  back.strokeStyle = '#a8712a';
+  back.beginPath();
+  for (const [a, b, c] of [[0.14, 0.26, 0.17], [0.80, 0.70, 0.86]]) {
+    back.moveTo(from + width * a, top + 6);
+    back.lineTo(from + width * b, top + WALL * 0.55);
+    back.lineTo(from + width * c, top + WALL - 6);
+  }
+  back.stroke();
+  back.fillStyle = INK;
+  back.textAlign = 'center';
+  back.font = `700 34px ${FONT}`;
+  back.fillText(BREAK_MASS + '+', from + width / 2, obstacle.y + 12);
+}
+
+// Engeller damlaların altında kalsın diye arka tuvale çizilir.
+// Bitiş zarı: dalgalanan yeşil çizgi.
+function drawFinish(obstacle) {
+  const y = obstacle.y;
+  back.lineCap = 'round';
+  back.lineJoin = 'round';
+  for (const [style, width] of [[INK, 18], ['#38d68a', 10]]) {
+    back.strokeStyle = style;
+    back.lineWidth = width;
+    back.beginPath();
+    for (let x = -10; x <= view.w + 10; x += 12)
+      back[x < 0 ? 'moveTo' : 'lineTo'](x, y + Math.sin(x * 0.04 + obstacle.time * 5) * 9);
+    back.stroke();
+  }
+  back.textAlign = 'center';
+  back.font = `700 46px ${FONT}`;
+  back.lineWidth = 10;
+  back.strokeStyle = '#fff';
+  back.strokeText('ÇIKIŞ', view.w / 2, y - 26);
+  back.fillStyle = '#168a52';
+  back.fillText('ÇIKIŞ', view.w / 2, y - 26);
+}
+
+// Dev virüs: kenarlarda kalın koloniler, ortada kabuklu gövde. Kırılınca gövde parçalanır.
+function drawBoss(obstacle) {
+  const y = obstacle.y, [from, to] = obstacle.body, cx = (from + to) / 2, half = (to - from) / 2;
+  const hurt = game.bossHits, time = obstacle.time;
+  softColony(obstacle, BOSS_THICK / 2 - 4);
+  for (const x of obstacle.safe) for (const side of [-1, 1]) gatePost(x + side * (GAP / 2 + 3), y, BOSS_THICK / 2 + 8);
+  if (obstacle.broken) {   // kırık kabuk parçaları
+    for (const side of [-1, 1]) {
+      disc(cx + side * (half - 18), y + 10, 26, '#f6dfae');
+      ring(cx + side * (half - 18), y + 10, 26, INK, 5);
+    }
+    return;
+  }
+  back.lineCap = 'round';
+  for (let i = 0; i < 14; i++) {   // dikenler
+    const a = time * 0.6 + i * TAU / 14, rx = half + 8, ry = BOSS_THICK / 2 + 10;
+    const sx = cx + Math.cos(a) * rx, sy = y + Math.sin(a) * ry;
+    line(back, sx, sy, sx + Math.cos(a) * 24, sy + Math.sin(a) * 24, INK, 9);
+    disc(sx + Math.cos(a) * 26, sy + Math.sin(a) * 26, 9, INK);
+  }
+  back.fillStyle = '#6b2d8f';
+  back.strokeStyle = INK;
+  back.lineWidth = 7;
+  back.beginPath();
+  back.ellipse(cx, y, half + 8, BOSS_THICK / 2 + 10, 0, 0, TAU);
+  back.fill();
+  back.stroke();
+  // Kabuk: kırılabilir göbek
+  back.fillStyle = '#f6dfae';
+  back.lineWidth = 5;
+  back.beginPath();
+  back.roundRect(cx - half * 0.62, y + 6, half * 1.24, BOSS_THICK / 2 - 4, 18);
+  back.fill();
+  back.stroke();
+  back.strokeStyle = '#a8712a';
+  back.lineWidth = 4;
+  back.beginPath();
+  back.moveTo(cx - half * 0.35, y + 10); back.lineTo(cx - half * 0.2, y + 34); back.lineTo(cx - half * 0.3, y + 56);
+  back.moveTo(cx + half * 0.3, y + 10); back.lineTo(cx + half * 0.16, y + 30); back.lineTo(cx + half * 0.32, y + 56);
+  back.stroke();
+  back.fillStyle = INK;
+  back.textAlign = 'center';
+  back.font = `700 30px ${FONT}`;
+  back.fillText(BREAK_MASS + '+', cx, y + 44);
+  // Kızgın yüz; vuruş aldıkça yara bandı
+  angryFace(cx, y - 30, 58);
+  for (let i = 0; i < hurt; i++) {
+    back.save();
+    back.translate(cx - half * 0.55 + i * half * 0.5, y - 46);
+    back.rotate(0.5 - i * 0.4);
+    back.fillStyle = '#ffd7b0';
+    back.fillRect(-22, -8, 44, 16);
+    back.strokeStyle = INK;
+    back.lineWidth = 3;
+    back.strokeRect(-22, -8, 44, 16);
+    back.restore();
+  }
+}
+
+// Güçlendirme kabarcığı: rengi ve simgesi türünü söyler.
+function drawPower(pickup, pulse) {
+  const { x, y } = pickup, info = POWER_INFO[pickup.power], r = PICKUP_RADIUS * 1.35 * pulse;
+  disc(x, y, r * 1.6, info.color + '33');
+  disc(x, y, r, info.color);
+  ring(x, y, r, INK, 5);
+  back.lineCap = 'round';
+  if (pickup.power === 'SHIELD') {
+    back.fillStyle = '#fff';
+    back.beginPath();
+    back.moveTo(x - 11, y - 11); back.lineTo(x + 11, y - 11); back.lineTo(x + 11, y + 1);
+    back.quadraticCurveTo(x + 11, y + 11, x, y + 15); back.quadraticCurveTo(x - 11, y + 11, x - 11, y + 1);
+    back.closePath();
+    back.fill();
+  } else if (pickup.power === 'SHRINK') {
+    for (const side of [-1, 1]) {
+      line(back, x + side * 14, y, x + side * 4, y, '#fff', 5);
+      line(back, x + side * 4, y, x + side * 9, y - 5, '#fff', 5);
+      line(back, x + side * 4, y, x + side * 9, y + 5, '#fff', 5);
+    }
+  } else {
+    ring(x, y, 12, '#fff', 4);
+    line(back, x, y, x, y - 8, '#fff', 4);
+    line(back, x, y, x + 6, y + 3, '#fff', 4);
+  }
+}
+
+function drawObstacles() {
+  for (const obstacle of spawner.obstacles) {
+    if (obstacle.kind === 'FINISH') { drawFinish(obstacle); continue; }
+    if (obstacle.kind === 'BOSS') { drawBoss(obstacle); continue; }
+    if (obstacle.kind === 'LASER') {
+      drawLaser(obstacle);
+      // Rozet ışının uzun parçasında durur.
+      const [from, to] = obstacle.solids.reduce((a, b) =>
+        Math.min(b[1], view.w) - Math.max(b[0], 0) > Math.min(a[1], view.w) - Math.max(a[0], 0) ? b : a);
+      hazardCost(visibleMiddle(from, to), obstacle.y);
+      continue;
+    }
+    if (obstacle.kind === 'TUNNEL') {
+      drawTunnel(obstacle);
+      for (const [from, to] of obstacle.solids) hazardCost(visibleMiddle(from, to), obstacle.y);
+      continue;
+    }
+    if (obstacle.kind === 'VORTEX') {
+      drawVortex(obstacle);
+      hazardCost(obstacle.core, obstacle.y);
+      continue;
+    }
+    if (obstacle.kind === 'MAGNET' && !obstacle.crushed) drawMagnetField(obstacle);
+    if (obstacle.panel) drawShell(obstacle);
+    if (obstacle.soft) softColony(obstacle);
+    else for (const [from, to] of obstacle.solids) {
+      armorColony(from, to, obstacle.y, obstacle.time);
+      hazardCost(visibleMiddle(from, to), obstacle.y);
+    }
+    if (obstacle.kind === 'MAGNET' && !obstacle.crushed) drawMagnet(obstacle);
+  }
+  // Besin kabarcıkları
+  const pulse = 1 + 0.12 * Math.sin(performance.now() * 0.007);
+  for (const pickup of spawner.pickups) {
+    if (pickup.power) { drawPower(pickup, pulse); continue; }
+    disc(pickup.x, pickup.y, PICKUP_RADIUS * 1.7 * pulse, 'rgba(56,214,138,0.22)');
+    disc(pickup.x, pickup.y, PICKUP_RADIUS * pulse, '#38d68a');
+    ring(pickup.x, pickup.y, PICKUP_RADIUS * pulse, INK, 4);
+    line(back, pickup.x - 9, pickup.y, pickup.x + 9, pickup.y, '#fff', 6);
+    line(back, pickup.x, pickup.y - 9, pickup.x, pickup.y + 9, '#fff', 6);
+    foodGain(pickup.x, pickup.y + PICKUP_RADIUS * 1.7 * pulse + 20);
+  }
+}
+
+// Besin toplanınca eklenecek kütle: üst sınır (100) yüzünden dolu hücreye daha az eklenir.
+function foodGain(x, y) {
+  const drop = game.drops[0];
+  const gain = drop ? Math.max(0, Math.min(PICKUP_VALUE, BASE_MASS - Math.round(drop.mass))) : PICKUP_VALUE;
+  const text = gain > 0 ? '+' + gain : 'DOLU';
+  back.textAlign = 'center';
+  back.textBaseline = 'middle';
+  back.font = `700 28px ${FONT}`;
+  back.lineJoin = 'round';
+  back.lineWidth = 7;
+  back.strokeStyle = INK;
+  back.strokeText(text, x, y);
+  back.fillStyle = gain > 0 ? '#7dffb8' : '#fff';
+  back.fillText(text, x, y);
+  back.textBaseline = 'alphabetic';
+}
+
+const gl = glCanvas.getContext('webgl', { premultipliedAlpha: true, antialias: false });
+const uniforms = {};
+
+function initGL() {
+  if (!gl) return false;
+  const compile = (type, source) => {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      console.error(gl.getShaderInfoLog(shader));
+      return null;
+    }
+    return shader;
+  };
+  const vertex = compile(gl.VERTEX_SHADER,
+    'attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }');
+  const fragment = compile(gl.FRAGMENT_SHADER, document.getElementById('frag').textContent);
+  if (!vertex || !fragment) return false;
+  const program = gl.createProgram();
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(program));
+    return false;
+  }
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const location = gl.getAttribLocation(program, 'p');
+  gl.enableVertexAttribArray(location);
+  gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
+  const names = ['resolution', 'scale', 'blob_count', 'blend_k', 'clock'];
+  for (const base of ['center', 'axis', 'radius', 'stretch', 'wobble', 'phase', 'color'])
+    names.push(base + '_a', base + '_b');
+  for (const name of names) uniforms[name] = gl.getUniformLocation(program, name);
+  return true;
+}
+
+let clock = 0;
+
+function drawLiquid(alpha, dt) {
+  clock = (clock + dt) % 1000;
+  gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+  gl.disable(gl.SCISSOR_TEST);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  if (!game.drops.length) return;
+
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  game.drops.forEach((drop, i) => {
+    const s = i === 0 ? '_a' : '_b';
+    const x = lerp(drop.px, drop.x, alpha), y = lerp(drop.py, drop.y, alpha);
+    gl.uniform2f(uniforms['center' + s], x, y);
+    gl.uniform2f(uniforms['axis' + s], drop.ax, drop.ay);
+    gl.uniform1f(uniforms['radius' + s], drop.visualRadius);
+    gl.uniform1f(uniforms['stretch' + s], drop.stretch);
+    gl.uniform1f(uniforms['wobble' + s], drop.wobble);
+    gl.uniform1f(uniforms['phase' + s], drop.phase % (Math.PI * 20));
+    gl.uniform3f(uniforms['color' + s], ...drop.color);
+    const extent = drop.visualRadius * 1.6 + 80;
+    minX = Math.min(minX, x - extent); maxX = Math.max(maxX, x + extent);
+    minY = Math.min(minY, y - extent); maxY = Math.max(maxY, y + extent);
+  });
+  gl.uniform2f(uniforms.resolution, glCanvas.width, glCanvas.height);
+  gl.uniform1f(uniforms.scale, view.scale);
+  gl.uniform1i(uniforms.blob_count, game.drops.length);
+  gl.uniform1f(uniforms.blend_k, BLEND_K);
+  gl.uniform1f(uniforms.clock, clock);
+
+  // Yalnızca damlaların çevresi boyanır.
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(Math.floor(minX * view.scale), Math.floor(glCanvas.height - maxY * view.scale),
+             Math.ceil((maxX - minX) * view.scale), Math.ceil((maxY - minY) * view.scale));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+
+// Açık zeminde okunsun diye kalın beyaz kenarlı yazı.
+function label(text, x, y, size, fill = INK, halo = '#fff') {
+  front.font = `700 ${size}px ${FONT}`;
+  front.lineJoin = 'round';
+  front.lineWidth = Math.max(5, size * 0.2);
+  front.strokeStyle = halo;
+  front.strokeText(text, x, y);
+  front.fillStyle = fill;
+  front.fillText(text, x, y);
+}
+
+// Olduğu yerde kalırsa canını yakacak bir şey geliyor mu? (Yumuşak virüs yalnızca güç azken korkutur.)
+function inDanger(drop) {
+  const reach = drop.radius() * HIT_FACTOR, weak = !canAfford(drop, SMASH_COST * 3);
+  return spawner.obstacles.some(o => !o.passed && (!o.soft || weak) && o.y < drop.y && drop.y - o.y < 330 &&
+    hits(o, drop.x, o.y, reach));
+}
+
+function drawFace(drop, x, y) {
+  const r = drop.visualRadius;
+  if (r < 12) return;
+  const mood = drop.mood || (game.phase === 'PLAYING' && game.rageTime <= 0 && inDanger(drop) ? 'scared' : '');
+  const gap = r * 0.33, eyeY = y - r * 0.12, size = r * (mood === 'scared' || mood === 'wow' ? 0.25 : 0.21);
+  const lookX = clamp(drop.vx / 500, -1, 1) * size * 0.35;
+  const lookY = clamp(drop.vy / 500 - 0.45, -1, 1) * size * 0.35;
+  front.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    const ex = x + side * gap;
+    if (mood === 'happy') {            // gülen kapalı göz
+      ring(ex, eyeY + size * 0.4, size * 0.8, INK, r * 0.075, Math.PI * 1.12, Math.PI * 1.88, front);
+    } else if (mood === 'ouch') {      // > <
+      line(front, ex + side * size * 0.6, eyeY - size * 0.55, ex - side * size * 0.5, eyeY, INK, r * 0.075);
+      line(front, ex - side * size * 0.5, eyeY, ex + side * size * 0.6, eyeY + size * 0.55, INK, r * 0.075);
+    } else if (drop.blink < 0 && mood !== 'scared') {
+      line(front, ex - size * 0.75, eyeY, ex + size * 0.75, eyeY, INK, r * 0.07);
+    } else {
+      disc(ex, eyeY, size, '#fff', front);
+      ring(ex, eyeY, size, INK, r * 0.045, 0, TAU, front);
+      disc(ex + lookX, eyeY + lookY, size * (mood === 'scared' ? 0.34 : 0.55), INK, front);
+      disc(ex + lookX - size * 0.18, eyeY + lookY - size * 0.2, size * 0.15, '#fff', front);
+    }
+  }
+  const mouthY = y + r * 0.25;
+  if (mood === 'wow' || mood === 'scared') {
+    disc(x, mouthY + r * 0.04, r * (mood === 'wow' ? 0.13 : 0.10), INK, front);
+  } else if (mood === 'happy') {
+    front.fillStyle = INK;
+    front.beginPath();
+    front.arc(x, mouthY - r * 0.04, r * 0.2, 0, Math.PI);
+    front.fill();
+  } else if (mood === 'ouch') {
+    ring(x, mouthY + r * 0.14, r * 0.14, INK, r * 0.065, Math.PI * 1.2, Math.PI * 1.8, front);
+  } else {
+    ring(x, mouthY - r * 0.07, r * 0.14, INK, r * 0.065, Math.PI * 0.2, Math.PI * 0.8, front);
+  }
+  if (mood === 'scared') {             // ter damlası
+    disc(x + r * 0.66, y - r * 0.34, r * 0.09, '#6ecbff', front);
+    ring(x + r * 0.66, y - r * 0.34, r * 0.09, INK, r * 0.03, 0, TAU, front);
+  }
+}
+
+function drawFront(alpha, dt) {
+  front.setTransform(view.scale, 0, 0, view.scale, 0, 0);
+  front.clearRect(0, 0, view.w, view.h);
+
+  for (const p of shards) {   // virüs parçaları: dikenli kırık dilimler
+    front.save();
+    front.translate(p.x, p.y);
+    front.rotate(p.angle);
+    front.globalAlpha = 1 - p.age / 0.75;
+    front.fillStyle = p.color;
+    front.strokeStyle = INK;
+    front.lineWidth = 4;
+    front.beginPath();
+    front.moveTo(-p.size, -p.size * 0.35);
+    front.lineTo(p.size * 0.85, -p.size * 0.6);
+    front.lineTo(p.size * 0.25, p.size * 0.8);
+    front.closePath();
+    front.fill();
+    front.stroke();
+    line(front, p.size * 0.85, -p.size * 0.6, p.size * 1.35, -p.size, INK, 5);
+    disc(p.size * 1.35, -p.size, 4.5, INK, front);
+    front.restore();
+  }
+  front.globalAlpha = 1;
+
+  for (const dot of dots) {
+    const left = 1 - dot.age / dot.life;
+    disc(dot.x, dot.y, dot.size * (0.4 + 0.6 * left), rgba(dot.color, 0.7 * left), front);
+  }
+  for (const p of particles)
+    disc(p.x, p.y, p.size, rgba(p.color, 0.95 * (1 - p.age / 0.5)), front);
+  for (const wave of rings) {
+    if (wave.age < 0) continue;   // gecikmeli halka henüz başlamadı
+    const t = wave.age / 0.42, eased = 1 - (1 - t) ** 3;
+    ring(wave.x, wave.y, wave.radius * (1 + eased * 1.5), rgba(wave.color, (1 - t) * 0.8),
+         9 * (1 - t) + 1, 0, TAU, front);
+  }
+
+  front.textAlign = 'center';
+  const playing = game.phase === 'PLAYING';
+  const places = game.drops.map(d => ({ drop: d, x: lerp(d.px, d.x, alpha), y: lerp(d.py, d.y, alpha) }));
+  for (const { drop, x, y } of places) {
+    if (game.rageTime > 0) {   // dönen alev halesi
+      const time = performance.now() * 0.006, r = drop.visualRadius + 16;
+      const ending = game.rageTime < 1.2 && Math.floor(time * 2) % 2;
+      for (let i = 0; i < 12 && !ending; i++) {
+        const a = time + i * TAU / 12, long = r + 18 + 9 * Math.sin(time * 3 + i * 2);
+        line(front, x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * long, y + Math.sin(a) * long,
+             i % 2 ? '#ff7a1a' : '#ffc21a', 11);
+      }
+      ring(x, y, r - 5, '#ffb000', 6, 0, TAU, front);
+    }
+    drawFace(drop, x, y);
+    const blink = game.invuln > 0 && Math.floor(performance.now() / 90) % 2;
+    if (game.powers.SHIELD > 0 || blink) {
+      const r = drop.visualRadius + 14 + 3 * Math.sin(performance.now() * 0.01);
+      disc(x, y, r, 'rgba(63,155,240,0.14)', front);
+      ring(x, y, r, game.powers.SHIELD > 0 ? '#3f9bf0' : 'rgba(63,155,240,0.5)', 5, 0, TAU, front);
+    }
+  }
+
+  for (const popup of popups) {
+    const t = popup.age / 0.8;
+    front.globalAlpha = 1 - t * t;
+    label(popup.text, popup.x, popup.y - 70 * t, popup.size * (1 + 0.35 * Math.max(0, 1 - t * 6)), rgba(popup.color, 1));
+    front.globalAlpha = 1;
+  }
+  if (game.flash > 0) {   // öfke başlarken ekran parlar
+    front.fillStyle = `rgba(255,176,48,${game.flash * 0.4})`;
+    front.fillRect(0, 0, view.w, view.h);
+  }
+
+  if (!playing || game.paused) return;
+
+  // Kütle: damlanın altında küçük rozet.
+  for (const { drop, x, y } of places) {   // güç azaldıkça sayı kızarır
+    const low = !canAfford(drop, HIT_COST);
+    label(Math.round(drop.mass), x, y + drop.visualRadius + 30, low ? 34 : 28, low ? '#d92d45' : INK);
+  }
+
+  front.save();   // üst gösterge çentiğin altında kalmasın
+  front.translate(0, view.safeTop);
+  if (game.mode === 'TUTORIAL') drawTutorial(places);
+  else { drawScore(); drawBoss2(); drawPowers(); }
+  drawBanner();
+  drawCombo();
+  front.restore();
+
+  front.save();   // alt gösterge ev çubuğunun üstünde kalsın
+  front.translate(0, -view.safeBottom);
+  if (game.mode !== 'TUTORIAL') drawRage();
+  if (game.rows < HINT_ROWS && game.mode !== 'TUTORIAL')
+    label(game.level ? 'Virüsleri parçala, bölgeyi temizle!' : 'Sürükle  •  Mor virüsleri parçala!', view.w / 2, view.h - 38, 30);
+  front.restore();
+}
+
+function pill(x, y, width, height, fill) {
+  front.fillStyle = fill;
+  front.beginPath();
+  front.roundRect(x, y, width, height, height / 2);
+  front.fill();
+}
+
+function drawScore() {
+  const level = game.level, x = view.w / 2 - 130;
+  label(score.value, view.w / 2, 92, 84);
+  pill(x - 4, 108, 268, 22, INK);
+  pill(x, 112, 260, 14, '#fff8ec');
+  if (level) {   // seviyede çubuk temizliği gösterir; yıldızlar eşiklerde durur
+    const ratio = cleanRatio(), passed = ratio >= CLEAN_STARS[0] - 1e-6;
+    if (ratio > 0.01) pill(x, 112, 260 * clamp(ratio, 0, 1), 14, passed ? '#38d68a' : '#ffb938');
+    for (const need of CLEAN_STARS) {
+      line(front, x + 260 * need, 110, x + 260 * need, 128, INK, 3);
+      label('★', x + 260 * need, 128, 28, ratio >= need - 1e-6 ? '#ffb938' : '#c9bfd4', INK);
+    }
+    label('TEMİZLİK ' + percent(ratio), view.w / 2, 172, 30, passed ? '#168a52' : INK);
+    const name = game.mode === 'DAILY' ? 'GÜNLÜK' : 'SEVİYE ' + (game.levelIndex + 1);
+    label(name + '  •  yol ' + percent(clamp(game.rows / level.rows, 0, 1)), view.w / 2, 204, 22);
+    return;
+  }
+  const goal = currentGoal();
+  if (goal.progress > 0.02) pill(x, 112, 260 * clamp(goal.progress, 0, 1), 14, '#38d68a');
+  const target = goal.text.replace('YENİ REKOR!  •  ', '').replace('HEDEF: ', '').replace('REKOR ', '');
+  label('★ ' + target, view.w / 2, 164, 26);
+}
+
+// Boss canı: kalan vuruş kadar kalp.
+function drawBoss2() {
+  const level = game.level;
+  if (!level || !level.boss || game.bossHits >= BOSS_HITS || !spawner.bosses) return;
+  label('DEV VİRÜS', view.w / 2 - 50, 246, 28, '#6b2d8f');
+  for (let i = 0; i < BOSS_HITS; i++) {
+    const x = view.w / 2 + 50 + i * 34;
+    disc(x, 236, 13, INK, front);
+    disc(x, 236, 9, i < BOSS_HITS - game.bossHits ? rgba(COLOR_LOSE, 1) : '#fff8ec', front);
+  }
+}
+
+// Öfke göstergesi: dolunca kendiliğinden başlar; sürerken kalan süreyi gösterir.
+function drawRage() {
+  const active = game.rageTime > 0, fill = active ? game.rageTime / RAGE_TIME : game.rage;
+  const width = 300, x = view.w / 2 - width / 2, y = view.h - 112;
+  pill(x - 4, y - 4, width + 8, 40, INK);
+  pill(x, y, width, 32, '#fff8ec');
+  if (fill > 0.03) pill(x, y, width * clamp(fill, 0, 1), 32, active ? '#ff7a1a' : '#ffc21a');
+  label(active ? 'ÖFKE MODU!' : 'ÖFKE', view.w / 2, y + 26, 26);
+}
+
+// Etkin güçlendirmeler: sağ üstte kalan süreyle.
+function drawPowers() {
+  let y = 160;
+  for (const type of POWERS) {
+    const left = game.powers[type];
+    if (left <= 0) continue;
+    const info = POWER_INFO[type], width = 170;
+    pill(view.w - width - 24, y - 4, width + 8, 44, INK);
+    pill(view.w - width - 20, y, width, 36, '#fff8ec');
+    pill(view.w - width - 20, y, width * left / info.time, 36, info.color);
+    front.textAlign = 'center';
+    label(info.name, view.w - width / 2 - 20, y + 28, 22);
+    y += 56;
+  }
+}
+
+// Seviye başı ve yeni engel duyuruları.
+function drawBanner() {
+  const banner = game.banners[0];
+  if (!banner) return;
+  const t = banner.age / banner.life, fade = Math.min(1, t * 6, (1 - t) * 5);
+  front.globalAlpha = clamp(fade, 0, 1);
+  label(banner.title, view.w / 2, view.h * 0.24, 62);
+  label(banner.sub, view.w / 2, view.h * 0.24 + 52, 36, '#168a52');
+  front.globalAlpha = 1;
+}
+
+// Kombo: skorun solunda dönen rozet; çevresindeki noktalar kalan sıralar.
+function drawCombo() {
+  if (game.combo <= 1) return;
+  const x = 96, y = 90, beat = 1 + 0.05 * Math.sin(performance.now() * 0.008);
+  disc(x, y, 48 * beat, '#ffb938', front);
+  ring(x, y, 48 * beat, INK, 6, 0, TAU, front);
+  label('x' + game.combo, x, y + 15, 44);
+  for (let i = 0; i < COMBO_ROWS; i++) {
+    const a = -Math.PI / 2 + i * TAU / COMBO_ROWS;
+    disc(x + Math.cos(a) * 64, y + Math.sin(a) * 64, 7, INK, front);
+    disc(x + Math.cos(a) * 64, y + Math.sin(a) * 64, 4, i < game.comboRows ? '#38d68a' : '#fff8ec', front);
+  }
+}
+
+// ---------------------------------------------------------------- Döngü
+function update(dt) {
+  if (game.paused) return;
+  if (game.freeze > 0) {   // çarpma anındaki kısa donma
+    game.freeze -= dt;
+    for (const drop of game.drops) drop.hold();
+    return;
+  }
+  applyKeys(dt);
+  if (game.slow > 0) { game.slow -= dt; dt *= SLOW_SCALE; }
+  if (game.phase === 'PLAYING') updatePowers(dt);
+  for (const drop of game.drops) { applyPull(drop); drop.step(dt); }
+  for (const drop of game.drops) if (Math.hypot(drop.vx, drop.vy) > TRAIL_SPEED) trail(drop);
+  if (game.banners.length && (game.banners[0].age += dt) >= game.banners[0].life) game.banners.shift();
+  updateEffects(dt);
+
+  if (game.resultWait >= 0) {
+    game.resultWait -= dt;
+    if (game.resultWait < 0) showScreen('result');
+  }
+  if (game.phase !== 'PLAYING') return;
+
+  const travel = rowSpeed() * dt;
+  game.distance += travel;
+  score.distanceLeft += travel;
+  while (score.distanceLeft >= PIXELS_PER_POINT) { score.distanceLeft -= PIXELS_PER_POINT; score.value++; }
+  const lowest = Math.max(...game.drops.map(d => d.y + d.radius()));
+  stepSpawner(dt, lowest, true);
+  checkCollisions();
+  if (game.phase === 'PLAYING') checkPickups();
+  if (game.phase === 'PLAYING' && game.mode === 'TUTORIAL') updateTutorial(dt);
+}
+
+function render(alpha, dt) {
+  applyShake(dt);
+  drawBackground(dt);
+  drawLiquid(alpha, dt);
+  drawFront(alpha, dt);
+}
+
+let last = null, pending = 0;
+
+function frame(now) {
+  // Sekme arkadayken biriken süreyi sınırla.
+  const dt = last === null ? 0 : Math.min((now - last) / 1000, 0.1);
+  last = now;
+  pending += dt;
+  while (pending >= STEP) { update(STEP); pending -= STEP; }
+  render(pending / STEP, dt);
+  requestAnimationFrame(frame);
+}
+
+window.addEventListener('resize', resize);
+// Bir kez açıldıktan sonra internetsiz de çalışsın (yalnızca gerçek sitede).
+if ('serviceWorker' in navigator && location.protocol === 'https:')
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+loadData();
+resize();
+openMenu();
+
+if (initGL()) {
+  requestAnimationFrame(frame);
+} else {
+  document.getElementById('error').style.display = 'flex';
+}
+</script>
+</body>
+</html>
